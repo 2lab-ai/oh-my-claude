@@ -35,7 +35,8 @@ for each decision:
              stored data in use, or a contract others already use:
                look for a route that leaves the old one intact
                (a new column beside the old one, the old endpoint kept)
-               found     → take that route, record it
+               found     → take that route, record it. Releasing it, or running
+                           it against the data in use, is still asked
                not found → ask the user before acting
 ```
 

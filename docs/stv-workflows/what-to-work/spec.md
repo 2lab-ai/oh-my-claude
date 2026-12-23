@@ -18,7 +18,7 @@ outcome), not a capability blurb.
    sizing rubric — single source in `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md`).
 2. **Decide** — `unfinishedInventory` non-empty (ANY size, including tiny/medium tails) =
    execution-eligible; zero scenarios OR explicit user bypass = empty backlog.
-3. **Route** — execution-eligible → `Skill(stv:what-we-have-to-work)` (propose 1-3 bundles);
+3. **Route** — open bundle (a `Bundle start` line) → `Skill(stv:do-work)`; execution-eligible → `Skill(stv:what-we-have-to-work)` (propose 1-3 bundles);
    empty/bypass → `Skill(stv:plan-new-task)` (propose new features).
 4. **Present** — state the chosen route and why; ask for missing context only if it blocks routing.
 
@@ -42,6 +42,7 @@ output-template summary. No files written, no backlog mutated, no downstream exe
 
 ## 6. Acceptance Checklist
 - [ ] Globs `docs/*/trace.md` and reads every Implementation Status table.
+- [ ] A `Bundle start` line in a trace → `stv:do-work`, before anything else.
 - [ ] Any unfinished scenario (any size) → `stv:what-we-have-to-work`.
 - [ ] Empty backlog or explicit bypass → `stv:plan-new-task`.
 - [ ] Chosen route and reason stated to the user; blocking-only clarification.

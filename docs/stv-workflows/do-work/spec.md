@@ -14,14 +14,15 @@ NOT when: no `trace.md` exists (use `stv:new-task` first); user asked a single s
 
 ```
 Phase A (Task Selection)
-  step 0: bundle contract {trace_path, scenario_ids}
+  step 0: a trace with a `Bundle start` line = a bundle cut off before its gates: finish it first,
+          then go on with the contract, if there is one (SKILL.md "Finish an open bundle first")
+          bundle contract {trace_path, scenario_ids}
           → validate trace_path exists AND every scenario_id ∈ trace Implementation Status
           → valid: SKIP global glob discovery (steps 1 + scan of 3) = contract IS the scope
           → mismatch: STOP with targeted-scope error (NEVER widen to recover)   (SKILL.md "Honor an explicit bundle contract")
   → File Map extraction: trace §3c Persisted files + §4 side effects (UPDATE/INSERT/DELETE);
      COMPACT scenarios (`> Compact trace` marker) contribute their `Files:` list instead
           → dedupe → File Map Checklist (the real completion list; tests ⊂ File Map)  (SKILL.md "Extract File Map")
-  → a trace with a `Bundle start` line = a bundle cut off before its gates: finish it first (SKILL.md "Scan trace files")
   → prioritize (dependency order; integration-first: 200+ line existing files first) (SKILL.md "Prioritize scenarios")
   → bundle (target xlarge, cap xlarge, split if >xlarge) → show bundle + Contract and start;
      a handed-over bundle is not shown again (SKILL.md "Bundle scenarios", "Show the bundle, then start")

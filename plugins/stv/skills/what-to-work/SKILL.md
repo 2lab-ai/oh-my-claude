@@ -17,13 +17,16 @@ Provide clear, user-confirmable next work options. Scan `docs/*/trace.md` for un
    - Glob for `docs/*/trace.md` in the project
    - Read each trace.md's Implementation Status table
    - Collect scenarios where Status != "Complete"
+   - Note every trace that still has a `Bundle start` line: its bundle was cut off before its gates and its commit
    - Estimate size for each unfinished scenario
 
 2. **Decide if work exists**
+   - **Open bundle**: a `Bundle start` line exists. It comes first, even if every scenario is marked Complete.
    - **Execution-eligible**: at least one unfinished scenario exists — ANY size, including tiny/medium tails. Leftover work is never abandoned behind new-feature planning.
    - **Empty backlog**: zero unfinished scenarios, or the user explicitly bypassed the backlog.
 
 3. **Route**
+   - If an open bundle exists → `Skill(skill="stv:do-work")` to finish it
    - If execution-eligible → `Skill(skill="stv:what-we-have-to-work")` to propose 1-3 bundles
    - If empty backlog (or explicit bypass) → `Skill(skill="stv:plan-new-task")` to propose new features
 

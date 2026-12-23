@@ -436,7 +436,7 @@ By verifying that the call chain documented in the trace is observed as actual s
 | `stv:spec` | 1. Spec | Proposal (WHY) + PRD + Architecture interview | Feature description → `docs/{f}/spec.md` |
 | `stv:trace` | 2. Trace | 7+1-Section Vertical Trace + RED tests + Delta tracking | spec.md → `docs/{f}/trace.md` + tests |
 | `stv:work` | 3. Verify | Implementation (GREEN) + Trace Conformance + Backtrack | trace.md or selected scenarios → code + verified trace |
-| `stv:verify` | Gate | 3D Verification (Completeness/Correctness/Coherence) | Issue + PR → PASS/PARTIAL/GAP_DETECTED/FAIL verdict |
+| `stv:verify` | Gate | 3D Verification (Completeness/Correctness/Coherence) | Issue + PR → PASS/PARTIAL/GAP_DETECTED/FAIL verdict, or NOT_VERIFIED when one of them cannot be read |
 
 ### Internal Orchestration
 

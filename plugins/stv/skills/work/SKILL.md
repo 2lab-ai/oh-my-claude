@@ -21,7 +21,7 @@ description: "Use when trace scenarios need implementation to GREEN plus trace-c
    - If trace doesn't exist → guide user to run `stv:trace` first
 2. **Read spec**: Read the spec.md referenced in trace.md
 3. **Resolve execution scope**: if `scenario_ids` were provided (bundle contract from do-work / what-we-have-to-work), the scenario loop operates ONLY on those rows (`targetedRows[] → verifyQueue[]`); if a provided id is not found in the trace, stop with a targeted-scope mismatch error. If omitted, all unfinished scenarios are in scope.
-4. **Record the starting commit**: under the Implementation Status table of trace.md, write `Bundle start: {commit} (scenarios {ids})` with the output of `git rev-parse HEAD`, and below it `Already changed at the start: {files}` with the File Map files that `git status --porcelain` lists now, or "none". If the first line already names these scenarios (do-work wrote it, or the run is being resumed), keep both; otherwise replace them. File Map Verification compares against this commit. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`).
+4. **Record the starting commit**: under the Implementation Status table of trace.md, write `Bundle start: {commit} (scenarios {ids})` with the output of `git rev-parse HEAD`, and below it `Already changed at the start: {files}` with the File Map files that `git -c core.quotepath=off status --porcelain -uall` lists now, or "none". If the first line already names these scenarios (do-work wrote it, or the run is being resumed), keep both. If it names other scenarios, that bundle was cut off before its gates: run File Map Verification and the tests for it first, commit it, then write your own lines. File Map Verification compares against this commit. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`).
 5. **Check RED tests**: for each in-scope scenario whose Tests column says RED, run its contract tests and verify they FAIL
    - Warn if one passes: the test does not catch the missing behavior, or the behavior is already there
    - Scenarios already marked GREEN are expected to pass; they need no warning
@@ -211,7 +211,7 @@ After all in-scope scenarios pass the 7+1-section verify:
    git -C "$root" -c core.quotepath=off ls-files --others --exclude-standard
    ```
 
-   Both print paths from the repository root. A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff and check that the change the scenario asks for is in it; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
+   Both print paths from the repository root. A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff (or the file itself when it is untracked, because `git diff` shows nothing for it) and check that the change the scenario asks for is there; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
 3. For each File Map file that is not in that list, read the scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
    - **The change is missing** → implement it and re-run the tests
    - **The change is already in place** (an earlier run made it) → leave the file alone and note the `file:line` that does what the scenario asks

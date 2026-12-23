@@ -43,16 +43,18 @@ Phase D: Loop Decision
 
 **Goal**: Select unfinished scenarios from trace.md and bundle for execution.
 
-0. **Honor an explicit bundle contract** (if provided)
+0. **Finish an open bundle first**
+   - A trace that still has a `Bundle start` line holds a bundle that was cut off before its gates and its commit. With a contract, look for the line in the contract's trace only; without one, look in every `docs/*/trace.md`. Take that bundle to Phase B with the scenarios the line names, even if the table already marks them Complete, and finish it through Finalize. Its scenarios are the File Map source for that pass.
+   - Then run the scenarios of the contract, if one was handed over, and stop as Phase D says. An open bundle never uses up the contract.
+
+   **Honor an explicit bundle contract** (if provided)
    - Input: `{"trace_path": "docs/{feature}/trace.md", "scenario_ids": ["1","2"], "size": "...", "rationale": "..."}`
    - Validate: `trace_path` exists; every `scenario_ids` entry is present in that trace's Implementation Status. On mismatch → stop with a targeted-scope error (do NOT widen scope to recover).
    - When the contract is valid: SKIP global trace discovery (steps 1 and the scan part of 3) — the contract IS the scope. Still extract the File Map (step 2) for the selected scenarios.
    - Rescanning the entire project despite an explicit contract is a contract violation.
-
    - The contract is also the end of the run: Phase D stops when its scenarios are done.
 
 1. **Scan trace files**
-   - A trace that still has a `Bundle start` line holds a bundle that was cut off before its gates and its commit. Take that bundle up first and go to Phase B with the scenarios the line names, even if the table already marks them Complete. This also comes before a handed-over contract for the same trace.
    - Glob for `docs/*/trace.md` across the project
    - Read each trace.md's Implementation Status table
    - Collect scenarios where Status != "Complete"
@@ -110,7 +112,7 @@ Contract: {"trace_path": "...", "scenario_ids": [...]}
 
 ```markdown
 Bundle start: {commit} (scenarios {ids})
-Already changed at the start: {File Map files that `git status --porcelain` lists now, or "none"}
+Already changed at the start: {File Map files that `git -c core.quotepath=off status --porcelain -uall` lists now, or "none"}
 ```
 
 The File Map gate compares against this commit, so both lines have to outlast a commit and a context reset. If the first line already names these scenarios, the bundle is being resumed: keep both. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`) as the starting commit.
@@ -138,7 +140,7 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
 
    Both print paths from the repository root. Compare them with the File Map Checklist.
 
-   A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff and check that the change the scenario asks for is in it; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
+   A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff (or the file itself when it is untracked, because `git diff` shows nothing for it) and check that the change the scenario asks for is there; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
 
    For each File Map file that is not in the list, re-read the trace scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
    - **The change is missing** → implement it and re-run the tests.
@@ -272,7 +274,7 @@ for each unexpected decision:
 
 **PRECONDITIONS:**
 - `docs/{feature}/trace.md` must exist
-- trace.md must have unfinished scenarios
+- trace.md must have unfinished scenarios or a `Bundle start` line
 - If not → guide to `stv:new-task`
 
 ## Do Not
