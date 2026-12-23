@@ -49,7 +49,10 @@ Phase D: Loop Decision
    - When the contract is valid: SKIP global trace discovery (steps 1 and the scan part of 3) — the contract IS the scope. Still extract the File Map (step 2) for the selected scenarios.
    - Rescanning the entire project despite an explicit contract is a contract violation.
 
+   - The contract is also the end of the run: Phase D stops when its scenarios are done.
+
 1. **Scan trace files**
+   - A trace that still has a `Bundle start` line holds a bundle that was cut off before its gates and its commit. Take that bundle up first and go to Phase B with the scenarios the line names, even if the table already marks them Complete. This also comes before a handed-over contract for the same trace.
    - Glob for `docs/*/trace.md` across the project
    - Read each trace.md's Implementation Status table
    - Collect scenarios where Status != "Complete"
@@ -59,7 +62,7 @@ Phase D: Loop Decision
      - Section 3c "Persisted files" — backtick-quoted paths under `- Persisted files:`
      - Section 4 "Side Effects" — paths after `UPDATE:`, `INSERT:`, `DELETE:`
      - COMPACT scenarios (marker `> Compact trace`) — backtick-quoted paths under their `Files:` list
-   - Deduplicate across all scenarios → **File Map Checklist**
+   - Deduplicate. Once the bundle is fixed (step 4, or the contract), keep only the files its scenarios name → **File Map Checklist**
    - This is the real completion checklist. Tests are a subset; File Map is the whole.
 
 3. **Prioritize scenarios**
@@ -107,9 +110,10 @@ Contract: {"trace_path": "...", "scenario_ids": [...]}
 
 ```markdown
 Bundle start: {commit} (scenarios {ids})
+Already changed at the start: {File Map files that `git status --porcelain` lists now, or "none"}
 ```
 
-The File Map gate compares against this commit, so it has to outlast a commit and a context reset. If the line already names these scenarios, the bundle is being resumed: keep it. Otherwise replace it.
+The File Map gate compares against this commit, so both lines have to outlast a commit and a context reset. If the first line already names these scenarios, the bundle is being resumed: keep both. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`) as the starting commit.
 
 ```
 Skill(skill="stv:work") invoked
@@ -128,11 +132,13 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
 
    ```bash
    root="$(git rev-parse --show-toplevel)"
-   git -C "$root" diff --name-only --no-renames <start>
-   git -C "$root" ls-files --others --exclude-standard
+   git -C "$root" -c core.quotepath=off diff --name-only --no-renames <start>
+   git -C "$root" -c core.quotepath=off ls-files --others --exclude-standard
    ```
 
    Both print paths from the repository root. Compare them with the File Map Checklist.
+
+   A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff and check that the change the scenario asks for is in it; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
 
    For each File Map file that is not in the list, re-read the trace scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
    - **The change is missing** → implement it and re-run the tests.
@@ -172,7 +178,7 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
    → Implement it now, re-run quality gates.
 
 5. **Finalize (environment-dependent)**
-   - Remove the `Bundle start` line from trace.md; the next bundle writes its own.
+   - Remove the `Bundle start` and `Already changed at the start` lines from trace.md; the next bundle writes its own.
    - Commit with a detailed message referencing trace scenarios (default everywhere a git repo exists).
    - Push / open a PR only where the host environment's workflow policy allows it; pushing to protected or default branches without the host's ship gate is forbidden.
    - If no git policy is known for the environment, commit locally and report — do not invent a push step.
@@ -194,7 +200,8 @@ OTHERWISE (no context signal available):
 
 **Goal**: Decide whether to continue autonomous work.
 
-**Continue to Phase A if:**
+**Continue to Phase A if all of these hold:**
+- No bundle contract was handed over: the user or the calling skill chose those scenarios, not the rest of the trace
 - More unfinished scenarios exist in trace.md
 - All requirements understood
 - No blockers
@@ -202,8 +209,9 @@ OTHERWISE (no context signal available):
 
 **Stop and report to user if:**
 - All scenarios complete (feature done)
+- The handed-over bundle is done; list the scenarios left in the trace under Remaining
 - Requirements are unclear, and neither the request, the code nor the conversation settles them
-- A decision came up that cannot be undone cheaply, and no undoable route exists
+- A decision came up that the decision gate leaves to the user
 - Context near limit
 - Major milestone reached
 - Gap detected and autonomous correction failed (2nd gap = escalate)
@@ -220,6 +228,9 @@ OTHERWISE (no context signal available):
 ### Remaining
 - {M} scenarios still pending
 - Next: Scenario {n} — {title}
+
+### Decisions made without asking
+- {decision — why — how to undo, or "none"}
 
 ### Quality
 - Tests: {pass}/{total} passing
@@ -239,11 +250,13 @@ Unexpected decisions come up while implementing. Apply the decision gate to each
 for each unexpected decision:
   if it can be undone (design, file structure, library, internal interface):
     → decide, record it in the Auto-Decision Log, go on
-  else (stored data in use, money, permissions or security, what outsiders rely on):
-    → look for a route that keeps it undoable
-      → found: take it, record it in the Auto-Decision Log, go on
-      → not found: finish the scenarios of this bundle that do not depend
-        on the answer, then move to Phase D and ask the user
+  elif stored data in use or a published contract, and a route exists that
+       leaves the old one intact (a new column, the old endpoint kept):
+    → take that route, record it in the Auto-Decision Log, go on
+  else (money, permissions, security, secrets, anything sent or released
+       outside, or no such route):
+    → finish the scenarios of this bundle that do not depend on the answer,
+      then move to Phase D and ask the user
 ```
 
 **Auto-Decision Log format:** see `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md`. Minimum fields: Decision, Rationale, How to undo.

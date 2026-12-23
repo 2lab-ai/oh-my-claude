@@ -46,7 +46,7 @@ mismatch protocol (fix trace OR fix code, NEVER diverge)                        
     ↓
 File Map verification (after scenario verify loop)                                   (SKILL.md "File Map Verification")
   extract file paths from §3c Persisted files + §4 Side Effects — for COMPACT scenarios, from their `Files:` list — (in-scope scenarios only — scenario_ids if provided, else all)
-  → compare with everything changed since the `Bundle start` commit (edited, staged, committed, new untracked)
+  → compare with everything changed since the `Bundle start` commit (edited, staged, committed, new untracked); for a file already changed at the start, open the diff
   → file not in that list: change missing → implement, re-run · already in place → note file:line ·
     trace wrong → take it out of the trace, reason in Trace Deviations
   ★ tests ⊂ spec; File Map = full modification surface

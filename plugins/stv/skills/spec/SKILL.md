@@ -41,7 +41,7 @@ Before diving into the spec interview, establish the WHY briefly. This prevents 
 **Before any interview question is asked, explore.** An interview run on an unexplored territory asks the user things the code already answers and misses the questions that matter. Exploration is not preparation for the spec — it is the first act of the spec.
 
 1. **Start from what is already explored** — if the caller hands over exploration results (the Phase 1 summary of `stv:new-task`, a Context Brief from `stv:clarify`), put them on the map first and explore only what they leave open.
-2. **Adopt the explore stance** — run `stv:explore` (read-only investigation) scoped to the feature. If the harness also provides a quadrant-walk unknowns skill (e.g. an `explore-unknowns` skill), use it to structure the output; otherwise structure it yourself as the unknowns map below.
+2. **Adopt the explore stance** — run `stv:explore` (read-only investigation) on what the map still leaves open for this feature. If the harness also provides a quadrant-walk unknowns skill (e.g. an `explore-unknowns` skill), use it to structure the output; otherwise structure it yourself as the unknowns map below.
 3. **Produce an unknowns map** before Step 1-1:
    - **Known knowns** — what the territory already settles (cite files): existing patterns, conventions, prior art, half-built attempts.
    - **Known unknowns** — the questions that must be answered. Each becomes an interview candidate ONLY if the codebase cannot answer it (Decision Gate still applies).

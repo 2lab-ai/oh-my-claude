@@ -21,7 +21,7 @@ description: "Use when trace scenarios need implementation to GREEN plus trace-c
    - If trace doesn't exist → guide user to run `stv:trace` first
 2. **Read spec**: Read the spec.md referenced in trace.md
 3. **Resolve execution scope**: if `scenario_ids` were provided (bundle contract from do-work / what-we-have-to-work), the scenario loop operates ONLY on those rows (`targetedRows[] → verifyQueue[]`); if a provided id is not found in the trace, stop with a targeted-scope mismatch error. If omitted, all unfinished scenarios are in scope.
-4. **Record the starting commit**: under the Implementation Status table of trace.md, write `Bundle start: {commit} (scenarios {ids})` with the output of `git rev-parse HEAD`. If the line already names these scenarios (do-work wrote it, or the run is being resumed), keep it; otherwise replace it. File Map Verification compares against this commit.
+4. **Record the starting commit**: under the Implementation Status table of trace.md, write `Bundle start: {commit} (scenarios {ids})` with the output of `git rev-parse HEAD`, and below it `Already changed at the start: {files}` with the File Map files that `git status --porcelain` lists now, or "none". If the first line already names these scenarios (do-work wrote it, or the run is being resumed), keep both; otherwise replace them. File Map Verification compares against this commit. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`).
 5. **Check RED tests**: for each in-scope scenario whose Tests column says RED, run its contract tests and verify they FAIL
    - Warn if one passes: the test does not catch the missing behavior, or the behavior is already there
    - Scenarios already marked GREEN are expected to pass; they need no warning
@@ -42,7 +42,7 @@ for each scenario in scope (scenario_ids if provided, else all unfinished):
      - COMPACT trace (marker `> Compact trace`): Sections 1/2/6 +
        the one-line Layer Flow note + touch exactly the `Files:` list
   3. Run contract tests for this scenario
-  4. if GREEN → next scenario
+  4. if GREEN → set its Tests column in trace.md to GREEN, next scenario
   5. if RED → fix based on trace, re-run (fix against trace)
 ```
 
@@ -207,11 +207,11 @@ After all in-scope scenarios pass the 7+1-section verify:
 
    ```bash
    root="$(git rev-parse --show-toplevel)"
-   git -C "$root" diff --name-only --no-renames <start>
-   git -C "$root" ls-files --others --exclude-standard
+   git -C "$root" -c core.quotepath=off diff --name-only --no-renames <start>
+   git -C "$root" -c core.quotepath=off ls-files --others --exclude-standard
    ```
 
-   Both print paths from the repository root.
+   Both print paths from the repository root. A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff and check that the change the scenario asks for is in it; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
 3. For each File Map file that is not in that list, read the scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
    - **The change is missing** → implement it and re-run the tests
    - **The change is already in place** (an earlier run made it) → leave the file alone and note the `file:line` that does what the scenario asks
@@ -240,7 +240,7 @@ After all scenarios are GREEN + Verified:
 {date} — All {N} scenarios GREEN + Verified
 ```
 
-Then remove the `Bundle start` line. Leave it in place when do-work called this skill: do-work still needs it for its own File Map gate and removes it afterwards.
+Then remove the `Bundle start` and `Already changed at the start` lines. Leave them in place when do-work called this skill: do-work still needs them for its own File Map gate and removes them afterwards.
 
 ### Report to user
 
@@ -265,6 +265,9 @@ Scope: {all | targeted: scenario_ids}
 - Changed since the bundle start: {N}
 - Already in place: {file:line list or "none"}
 - Taken out of the trace: {file + reason list or "none"}
+
+### Decisions made without asking
+{decision — why — how to undo, or "none"}
 
 ### Next Steps
 - [ ] Code review

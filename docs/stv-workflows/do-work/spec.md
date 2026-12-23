@@ -21,16 +21,19 @@ Phase A (Task Selection)
   → File Map extraction: trace §3c Persisted files + §4 side effects (UPDATE/INSERT/DELETE);
      COMPACT scenarios (`> Compact trace` marker) contribute their `Files:` list instead
           → dedupe → File Map Checklist (the real completion list; tests ⊂ File Map)  (SKILL.md "Extract File Map")
+  → a trace with a `Bundle start` line = a bundle cut off before its gates: finish it first (SKILL.md "Scan trace files")
   → prioritize (dependency order; integration-first: 200+ line existing files first) (SKILL.md "Prioritize scenarios")
   → bundle (target xlarge, cap xlarge, split if >xlarge) → show bundle + Contract and start;
      a handed-over bundle is not shown again (SKILL.md "Bundle scenarios", "Show the bundle, then start")
     ↓
-Phase B (STV Work Execution) → record the starting commit as a `Bundle start` line in trace.md
+Phase B (STV Work Execution) → record the starting commit as a `Bundle start` line in trace.md,
+   and the File Map files that are already changed at that point
   → Skill(stv:work) with SAME targeted scope (SKILL.md "Phase B: STV Work Execution")
   gate chain (in order):
     File Map Completion Gate → Gap Detection → Quality Gates → Spec Re-verification → Finalize
     · File Map Completion Gate: compare the Checklist with everything changed since the
-      `Bundle start` commit (edited, staged, committed, new untracked). A file not in that list:
+      `Bundle start` commit (edited, staged, committed, new untracked); for a file already changed at
+      the start, open the diff. A file not in that list:
       change missing → implement it, re-run tests · already in place → note file:line ·
       trace wrong → take it out of the trace, reason in Trace Deviations (SKILL.md "File Map Completion Gate")
     · Gap Detection: re-read spec.md, check 5 gap types (assumption_injection, scope_creep,
@@ -43,9 +46,9 @@ Phase B (STV Work Execution) → record the starting commit as a `Bundle start` 
 Phase C (Context Check) → harness signal >~70%: checkpoint + compact/resume;
     no signal: checkpoint trace after EVERY bundle, prefer bundle-boundary stop (SKILL.md "Phase C: Context Check")
     ↓
-Phase D (Loop Decision) → loop back to A if more scenarios + clear + no blocker + budget OK;
-    STOP+report if all complete / unclear / a decision that cannot be undone cheaply and has no
-    undoable route / near context limit / milestone / 2nd gap correction failed (SKILL.md "Phase D: Loop Decision")
+Phase D (Loop Decision) → loop back to A if no contract was handed over + more scenarios + clear + no blocker + budget OK;
+    STOP+report if all complete / the handed-over bundle is done / unclear / a decision the gate leaves to the
+    user / near context limit / milestone / 2nd gap correction failed (SKILL.md "Phase D: Loop Decision")
 ```
 
 ## 4. Artifacts & Side Effects

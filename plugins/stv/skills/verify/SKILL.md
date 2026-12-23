@@ -21,8 +21,8 @@ Verification needs two things:
 
 Get them in this order:
 1. Use what the calling skill or the conversation already gives.
-2. Look up what is missing: the PR of the current branch (`gh pr view --json url,title,body`), then the issue that the PR body, the branch name or the commits refer to.
-3. Ask the user only for what is still missing. If the issue exists but cannot be opened, ask for its contents or for access to the tracker.
+2. Look up what is missing: the PR (`gh pr view [PR URL] --json url,title,body,headRefName,commits`; without a URL it takes the PR of the current branch), then the issue that the PR body, the branch name or the commits refer to.
+3. Ask the user only for what is still missing. If the issue exists but cannot be opened, ask for its contents or for access to the tracker. When no user is available, give the verdict NOT_VERIFIED.
 
 Do not start with only one of the two: there would be nothing to compare.
 
@@ -117,6 +117,7 @@ Apply the dimensions determined in Step 3. Report results per dimension.
 ### 6. Verdict
 
 - **PASS**: All items match, no gaps → ready to merge
+- **NOT_VERIFIED**: The issue or the PR could not be read and nobody was there to supply it → name what was missing; no other verdict is given
 - **PARTIAL**: Some omissions or mismatches → specify missing items, additional work required
 - **GAP_DETECTED**: Implementation drifts from original intent → list gaps with correction instructions, rework required
 - **FAIL**: Core spec not implemented or implementation direction misaligned → rework required
@@ -168,6 +169,6 @@ If a bug is suspected in a FAIL or PARTIAL verdict → suggest switching to the 
 |-----------|--------|-------|
 | [item] | pass/partial/fail | [detail] |
 
-### Verdict: [PASS | PARTIAL | GAP_DETECTED | FAIL]
+### Verdict: [PASS | PARTIAL | GAP_DETECTED | FAIL | NOT_VERIFIED]
 ### Action Required: [None | List of specific fixes]
 ```

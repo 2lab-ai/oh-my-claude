@@ -28,11 +28,15 @@ for each decision:
        yes → ask what the user wants
 
   2. Does it fall under one of the four "cannot be undone cheaply" cases?
-       yes → look for a route that keeps it undoable
-             (add a column beside the old one, keep the old endpoint, stay on the branch)
-             found     → take that route, record it
-             not found → ask the user before acting
        no  → decide, do it, record it
+       yes → money, permissions, security, secrets, a message sent,
+             a public release or production deploy:
+               ask the user before acting
+             stored data in use, or a contract others already use:
+               look for a route that leaves the old one intact
+               (a new column beside the old one, the old endpoint kept)
+               found     → take that route, record it
+               not found → ask the user before acting
 ```
 
 **When no user is available** (an unattended run), an irreversible decision goes to the `trinity` consult skill if the environment provides one. If it does not, stop before that step and report the open decision. It is never taken silently.
