@@ -9,19 +9,22 @@ Conformance Gate that cross-checks the spec defined in a 'issue'(Jira, Linear, g
 
 ---
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot.
 
 ---
 
 ## Input
 
-Collect the following two items from the user:
-- **Issue** User should provided issue url or issue contents. If not ask to user provide mcp to get that issue or that issue full contents.
-- **PR URL** (e.g., `https://github.com/xxx/yyy/pull/123`)
+Verification needs two things:
+- **Issue** — its URL or its full contents
+- **PR** — its URL (e.g., `https://github.com/xxx/yyy/pull/123`)
 
-Do not proceed unless both are provided.
+Get them in this order:
+1. Use what the calling skill or the conversation already gives.
+2. Look up what is missing: the PR of the current branch (`gh pr view --json url,title,body`), then the issue that the PR body, the branch name or the commits refer to.
+3. Ask the user only for what is still missing. If the issue exists but cannot be opened, ask for its contents or for access to the tracker.
+
+Do not start with only one of the two: there would be nothing to compare.
 
 ## Verification Procedure
 
@@ -32,7 +35,7 @@ Read the issue and organize the following:
 - **TO-BE**: Expected result / implementation goal
 - **Implementation Spec**: Acceptance criteria, technical requirements, constraints
 
-If AS-IS/TO-BE are not explicitly stated in the issue, infer them from the issue description and confirm with the user: "This is how I understood it — is this correct?"
+If AS-IS/TO-BE are not explicitly stated in the issue, infer them from the issue description, mark them as inferred in the report, and go on. Ask the user only when the issue allows two readings that would lead to different verdicts and nothing else settles which one is meant.
 
 ### 2. Extract Changes from PR
 
@@ -50,17 +53,19 @@ After extracting spec and PR data, determine which verification dimensions apply
 | Dimension | What it Verifies | Required Artifacts |
 |-----------|-----------------|-------------------|
 | **Completeness** | Every task/requirement has corresponding code | Tasks or issue checklist |
-| **Correctness** | Implementation matches spec intent + scenario tests exist | Spec/issue + PR |
+| **Correctness** | Implementation matches the intent of the issue/spec, no gaps + scenario tests exist | Issue + PR (the scenario-test check also needs spec.md) |
 | **Coherence** | Design decisions from spec/trace are reflected in code | Full STV artifacts (spec.md + trace.md + code) |
 
 **Graceful Degradation:**
 
 ```
 Available Artifacts → Dimensions Applied:
-- Issue only (no spec/trace)     → Completeness only
+- Issue only (no spec/trace)     → Completeness + Correctness without the scenario-test check
 - Issue + spec.md                → Completeness + Correctness
 - Issue + spec.md + trace.md     → Completeness + Correctness + Coherence (full 3D)
 ```
+
+The gap check always runs: a PR that drifts from the issue is the most severe finding, and the issue alone is enough to see it.
 
 The verifier MUST:
 1. Detect which artifacts exist (check for docs/{feature}/spec.md, docs/{feature}/trace.md)
@@ -69,7 +74,7 @@ The verifier MUST:
 
 ### 4. Gap Detection (Ouroboros Check)
 
-This step contributes to the **Correctness** dimension.
+This step contributes to the **Correctness** dimension and always runs.
 
 **Before** comparing spec vs implementation, run the 5-type gap analysis. This catches directional problems that per-item checklists miss.
 
@@ -96,10 +101,10 @@ Apply the dimensions determined in Step 3. Report results per dimension.
 - Count: N/M requirements covered
 - **Scope**: Does the PR contain changes outside the issue scope?
 
-#### Correctness Check (only if spec.md exists)
+#### Correctness Check (always applied)
 - **Coverage**: Are all acceptance criteria from the issue spec implemented in the PR?
-- **Accuracy**: Does the implementation match the spec's intent? (No over-implementation or omissions?)
-- **Scenario-level test coverage**: Each spec scenario has at least one test
+- **Accuracy**: Does the implementation match the intent of the issue and, if there is one, the spec? (No over-implementation or omissions?)
+- **Scenario-level test coverage** (only if spec.md exists): Each spec scenario has at least one test
 - Gap Detection results (from Step 4) feed into this dimension
 
 #### Coherence Check (only if trace.md exists)
@@ -126,9 +131,9 @@ Include per-dimension scores in the verdict:
 ### Dimensional Assessment
 | Dimension | Score | Notes |
 |-----------|-------|-------|
-| Completeness | ✅/⚠️/❌ | {N}/{M} requirements covered |
-| Correctness | ✅/⚠️/❌/N/A | {detail} |
-| Coherence | ✅/⚠️/❌/N/A | {detail} |
+| Completeness | pass/partial/fail | {N}/{M} requirements covered |
+| Correctness | pass/partial/fail | {detail; "no spec.md, scenario tests not checked" if so} |
+| Coherence | pass/partial/fail/N/A | {detail} |
 ```
 
 A gap is more severe than a quality issue — wrong direction wastes all effort. If gaps AND quality issues exist, report `GAP_DETECTED` and include quality issues as secondary findings.
@@ -149,18 +154,19 @@ If a bug is suspected in a FAIL or PARTIAL verdict → suggest switching to the 
 - **Gaps Found**: [None | List]
   - `[gap_type]`: [expected] → [actual] → [correction]
 - **Intent Alignment**: [ALIGNED | DRIFTED | MISSING_CORE]
+- **AS-IS / TO-BE**: [stated in the issue | inferred: ...]
 
 ### Dimensional Assessment
 | Dimension | Score | Notes |
 |-----------|-------|-------|
-| Completeness | ✅/⚠️/❌ | {N}/{M} requirements covered |
-| Correctness | ✅/⚠️/❌/N/A | {detail} |
-| Coherence | ✅/⚠️/❌/N/A | {detail} |
+| Completeness | pass/partial/fail | {N}/{M} requirements covered |
+| Correctness | pass/partial/fail | {detail; "no spec.md, scenario tests not checked" if so} |
+| Coherence | pass/partial/fail/N/A | {detail} |
 
 ### Spec Coverage
 | Spec Item | Status | Notes |
 |-----------|--------|-------|
-| [item] | ✅/❌/⚠️ | [detail] |
+| [item] | pass/partial/fail | [detail] |
 
 ### Verdict: [PASS | PARTIAL | GAP_DETECTED | FAIL]
 ### Action Required: [None | List of specific fixes]
