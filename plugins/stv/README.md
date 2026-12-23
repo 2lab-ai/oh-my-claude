@@ -65,7 +65,7 @@ Without AI:
 Traced Development:
   "Build a partner creation API"
   → Spec: what and why
-  → Trace: 7-section parameter-level tracking across all layers
+  → Trace: 7+1-section parameter-level tracking across all layers
   → Contract Test: tests enforcing each trace section
   → Implementation: pass tests + verify against trace
   → Nothing can be skipped
@@ -106,6 +106,8 @@ STV sits at the intersection of several proven methodologies:
 │  Phase 1: SPEC                                        │
 │  "What and How"                                       │
 │                                                       │
+│  Step 0:   Proposal — why this change                 │
+│  Step 0.5: Explore First — unknowns map               │
 │  Step 1-0: Input Analysis                             │
 │  Step 1-1: Business Interview — User stories, AC      │
 │  Step 1-2: Architecture Interview — Layers, DB, API   │
@@ -119,7 +121,8 @@ STV sits at the intersection of several proven methodologies:
 │  Phase 2: TRACE                                       │
 │  "Blueprint + Contract"                               │
 │                                                       │
-│  ① 7-Section Vertical Trace — Per-scenario all-layer  │
+│  ① 7+1-Section Vertical Trace — Per-scenario          │
+│    Client Surface (when there is a UI) +              │
 │    API Entry → Input → Layer Flow → Side Effects →    │
 │    Error Paths → Output → Observability               │
 │    (Parameter transformation arrows mandatory)        │
@@ -135,9 +138,11 @@ STV sits at the intersection of several proven methodologies:
 │  "Implementation + Conformance"                       │
 │                                                       │
 │  ① Implementation (GREEN) — Code to pass tests        │
-│  ② Trace Conformance — Verify against 7-section       │
-│  ③ Loop: mismatch → fix trace or fix code             │
-│  ④ File Map Gate — All trace-listed files modified     │
+│  ② Gap Self-Check — Compare against the spec          │
+│  ③ Trace Conformance — Verify against 7+1 sections    │
+│  ④ Loop: mismatch → fix trace or fix code             │
+│  ⑤ File Map Gate — Every trace-listed file changed,   │
+│    already in place, or taken out with a reason       │
 │                                                       │
 │  Output: src/**/* (all GREEN) + trace.md (Verified)   │
 └───────────────────────────────────────────────────────┘
@@ -179,9 +184,9 @@ Use these only when you intentionally want lower-level control:
 
 | Skill | When to use it directly | Role |
 |-------|--------------------------|------|
-| `stv:spec` | You want to stop at requirements and architecture first | Manual Phase 1 (now with Proposal/WHY step) |
-| `stv:trace` | You already have a spec and want to derive traces/tests manually | Manual Phase 2 (now with Delta Protocol tracking) |
-| `stv:work` | You want to implement a specific trace or specific scenarios directly | Manual Phase 3 (now with Artifact Backtrack) |
+| `stv:spec` | You want to stop at requirements and architecture first | Manual Phase 1 (with Proposal/WHY step and Explore First) |
+| `stv:trace` | You already have a spec and want to derive traces/tests manually | Manual Phase 2 (with Delta Protocol tracking) |
+| `stv:work` | You want to implement a specific trace or specific scenarios directly | Manual Phase 3 (with Artifact Backtrack) |
 
 ### Internal Orchestration
 
@@ -204,11 +209,11 @@ If you are wondering which command to run:
 
 ---
 
-## Vertical Trace — 7-Section Format
+## Vertical Trace — 7+1-Section Format
 
-A document that structures how an API request penetrates all layers of the system per scenario into **7 sections** — plus a conditional **Section 0 (Client Surface)** that closes the round trip when the feature has a UI/client.
+A document that structures how an API request penetrates all layers of the system per scenario into **7+1 sections**: Sections 1–7, plus Section 0 (Client Surface), which closes the round trip when the feature has a UI/client.
 
-### 7-Section Minimum Field Spec
+### 7+1-Section Minimum Field Spec
 
 ```markdown
 ## Trace: [Scenario Name]
@@ -332,23 +337,36 @@ Secondary gate (pre-deployment check):
 
 ## Decision Gate
 
-**Autonomous judgment vs user question discriminator** applied to every decision.
+Applied to every decision: **decide what can be undone, ask about what cannot.** The full rule is in `prompts/decision-gate.md`.
 
-### Core: Switching Cost
+### Ask the user
 
-> "How many lines would need to change to reverse this decision later?"
+When the decision cannot be undone cheaply:
 
-| Tier | Lines | Action | Example |
-|------|-------|--------|---------|
-| tiny | ~5 | Autonomous judgment | Config values, constants, error messages |
-| small | ~20 | Autonomous decision + report | In-function implementation, file location |
-| medium | ~50 | **Ask the user** | Interface changes, multiple files |
-| large | ~100 | **Ask the user** | Schema migrations |
-| xlarge | ~500 | **Ask the user** | Architecture shift |
+- It deletes, rewrites or changes the meaning of stored data that is already in use
+- It spends or moves money
+- It changes permissions, security or secrets
+- People outside will see or rely on it once it is out: a message sent, a public release or production deploy, a published API or wire contract that others already use
 
-**small distinction**: Decide autonomously, but report the decision and rationale to the user.
+Also when the user's intent is unclear and neither the request, the code nor the earlier conversation settles it.
 
-**Goal: Minimize the number of user questions.** Decide trivial things autonomously and just log them.
+### Decide and write it down
+
+Everything else: names, file layout, styling, error text, internal interfaces, library choice, a schema on a branch that nobody runs yet. Each decision goes into the Auto-Decisions section with its rationale and how to undo it.
+
+In an unattended run, an irreversible decision goes to the `trinity` consult skill if the environment provides one; otherwise the run stops before that step and reports it.
+
+### Size is not the criterion
+
+The number of lines does not settle who decides. The size tiers are used to split work into bundles and to decide how much review it gets:
+
+| Tier | Lines (added + deleted) | Typical shape |
+|------|-------------------------|---------------|
+| tiny | ~5 | Config values, constants, string literals |
+| small | ~20 | One function, one file, local refactor |
+| medium | ~50 | Multiple files, interface changes |
+| large | ~100 | Cross-cutting concerns, schema migrations |
+| xlarge | ~500 | Architecture shift, framework replacement |
 
 ---
 
@@ -408,13 +426,15 @@ By verifying that the call chain documented in the trace is observed as actual s
 | `stv:explore` | Problem space investigation (Stance, not workflow) | Vague problem → insights, diagrams, recommended next step |
 | `stv:clarify` | Ambiguity resolution via Context Brief | Vague request → structured Context Brief |
 | `stv:debug` | Systematic bug tracking (Blackbox methodology) | Symptom → root cause + fix |
+| `stv:think` | Distilling what worked into a reusable method | Real experience → minimal methodology, process or skill |
+| `stv:using-terminal-charts` | Terminal charts with chartli | Numeric data → ASCII, braille or SVG chart |
 
 ### Advanced / Manual Control
 
 | Skill | Phase | Role | Input → Output |
 |-------|-------|------|----------------|
 | `stv:spec` | 1. Spec | Proposal (WHY) + PRD + Architecture interview | Feature description → `docs/{f}/spec.md` |
-| `stv:trace` | 2. Trace | 7-Section Vertical Trace + RED tests + Delta tracking | spec.md → `docs/{f}/trace.md` + tests |
+| `stv:trace` | 2. Trace | 7+1-Section Vertical Trace + RED tests + Delta tracking | spec.md → `docs/{f}/trace.md` + tests |
 | `stv:work` | 3. Verify | Implementation (GREEN) + Trace Conformance + Backtrack | trace.md or selected scenarios → code + verified trace |
 | `stv:verify` | Gate | 3D Verification (Completeness/Correctness/Coherence) | Issue + PR → PASS/PARTIAL/GAP_DETECTED/FAIL verdict |
 
@@ -556,7 +576,7 @@ Files generated by STV:
 docs/
 └── {feature-name}/
     ├── spec.md       ← Phase 1: PRD + Architecture
-    └── trace.md      ← Phase 2: 7-Section Vertical Trace + Contract Test list
+    └── trace.md      ← Phase 2: 7+1-Section Vertical Trace + Contract Test list
 
 tests/
 └── {feature}/
@@ -579,7 +599,7 @@ The **Implementation Status** table in trace.md serves as the task list:
 | 3. Sub-partner creation | done | RED | — | Ready |
 ```
 
-No separate task management tool needed. trace.md itself is the living progress tracking document.
+No separate task management tool needed. trace.md itself is the living progress tracking document. While a bundle is in progress, a `Bundle start: {commit} (scenarios {ids})` line under the table marks the commit the File Map gate compares against.
 
 ---
 
@@ -632,15 +652,16 @@ Repeated misalignment signals that Phase 1 (Spec) was insufficient. Go back to t
 | Term | Definition |
 |------|-----------|
 | **Traced Development** | Official name for the STV methodology |
-| **Vertical Trace** | Document tracking a scenario's full-layer call stack in 7-section format |
-| **7-Section Format** | API Entry, Input, Layer Flow, Side Effects, Error Paths, Output, Observability — plus conditional Section 0 (Client Surface) |
+| **Vertical Trace** | Document tracking a scenario's full-layer call stack in 7+1-section format |
+| **7+1-Section Format** | Sections 1–7 (API Entry, Input, Layer Flow, Side Effects, Error Paths, Output, Observability) plus Section 0 (Client Surface) when the feature has a UI/client |
 | **Client Surface (Section 0)** | Conditional trace section closing the round trip when a UI/client exists: UI entry → client transformation → response rendering → error display |
 | **Bundle Contract** | Machine-readable execution scope handed from what-we-have-to-work to do-work/work: `{trace_path, scenario_ids, size, rationale}` — scope must survive the handoff unchanged |
 | **Parameter Transformation Arrow** | Notation in `Request.X → Command.Y → Entity.Z → table.col` format for transformation chains |
 | **Contract Test** | Test derived from trace. Trace is the contract, test is compliance verification |
-| **Trace Conformance** | Post-implementation verification comparing trace document and actual code against 7-section criteria |
+| **Trace Conformance** | Post-implementation verification comparing trace document and actual code against the 7+1-section criteria |
 | **4 Invariants** | Trace Spec, Contract Tests, Conformance Gate, Feedback Loop |
-| **Decision Gate** | Switching-cost-based discriminator for autonomous judgment vs user question (tiny/small/medium/large/xlarge) |
+| **File Map Gate** | Completion check: every file the trace lists is changed since the bundle's starting commit, already in place, or taken out of the trace with a reason |
+| **Decision Gate** | Rule for who decides: what can be undone is decided and recorded, what cannot be undone cheaply is asked. Size tiers (tiny/small/medium/large/xlarge) only split work and set review depth |
 | **CDC** | Consumer-Driven Contract Testing. Inter-service interface contract verification for microservices |
 | **Side-Effect** | State changes such as DB INSERT/UPDATE/DELETE |
 | **Source of Truth** | The trace document. The trace is the standard, not the code |
@@ -648,7 +669,7 @@ Repeated misalignment signals that Phase 1 (Spec) was insufficient. Go back to t
 | **Explore Mode** | Read-only problem space investigation stance. No mandatory artifacts, no rigid sequence. "Stance, not workflow." |
 | **Proposal** | The WHY step at the start of spec — 1-2 sentence problem/opportunity statement that prevents direction drift |
 | **3D Verification** | Three-dimensional verify: Completeness (all requirements covered), Correctness (intent matches), Coherence (design decisions reflected) |
-| **Graceful Degradation** | Verify adapts dimensions based on available artifacts: issue-only → 1D, +spec → 2D, +trace → full 3D |
+| **Graceful Degradation** | Verify adapts to the available artifacts: issue only → Completeness + Correctness without the scenario-test check, +spec → adds that check, +trace → adds Coherence (full 3D). The gap check always runs |
 | **Delta Protocol** | Change tracking for trace evolution: ADDED/MODIFIED/REMOVED/RENAMED with mandatory before/after and migration notes |
 | **Actions not Phases** | Philosophy that STV phases are not a one-way waterfall. Backtracking from work to spec/trace is a normal, expected part of the Feedback Loop |
 | **Artifact Backtrack** | Protocol for returning to upstream artifacts (spec/trace) when implementation reveals errors. Always update upstream first. |
@@ -701,7 +722,7 @@ stv/
 │   ├── new-task/SKILL.md      # Default user-facing planning entry point
 │   ├── do-work/SKILL.md       # Default user-facing execution entry point
 │   ├── what-to-work/SKILL.md  # Optional user-facing next-work router
-│   ├── explore/SKILL.md       # Pre-spec problem space investigation (v0.4.0)
+│   ├── explore/SKILL.md       # Pre-spec problem space investigation
 │   ├── clarify/SKILL.md       # Ambiguity resolution via Context Brief
 │   ├── debug/SKILL.md         # Blackbox debugging methodology
 │   ├── spec/SKILL.md          # Advanced manual Phase 1 (+ Proposal, Update vs New)
@@ -709,12 +730,11 @@ stv/
 │   ├── work/SKILL.md          # Advanced manual Phase 3 (+ Artifact Backtrack)
 │   ├── verify/SKILL.md        # PR verification gate (+ 3D Verification)
 │   ├── think/SKILL.md         # Meta-skill: inductive distillation of experience into methodology/skills
-│   ├── excalidraw-diagram-skill/SKILL.md  # Diagram generation
 │   ├── using-terminal-charts/SKILL.md     # Terminal chart rendering
 │   ├── what-we-have-to-work/SKILL.md  # Internal bundling helper
 │   └── plan-new-task/SKILL.md # Internal planning helper
 └── prompts/
-    └── decision-gate.md       # Switching-cost-based discriminator
+    └── decision-gate.md       # Who decides, and the sizing table
 ```
 
 ---
