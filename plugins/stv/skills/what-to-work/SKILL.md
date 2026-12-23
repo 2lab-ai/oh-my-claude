@@ -9,11 +9,7 @@ description: "Use when you do not know what to work on next, the user asks 'what
 
 Provide clear, user-confirmable next work options. Scan `docs/*/trace.md` for unfinished scenarios. If ANY unfinished scenario exists, route to `stv:what-we-have-to-work`. Only when the backlog is empty (or the user explicitly asks for new-feature planning) route to `stv:plan-new-task`.
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## Workflow
 
@@ -21,13 +17,16 @@ Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single sou
    - Glob for `docs/*/trace.md` in the project
    - Read each trace.md's Implementation Status table
    - Collect scenarios where Status != "Complete"
+   - Note every trace that still has a `Bundle start` line: its bundle was cut off before its gates and its commit
    - Estimate size for each unfinished scenario
 
 2. **Decide if work exists**
+   - **Open bundle**: a `Bundle start` line exists. It comes first, even if every scenario is marked Complete.
    - **Execution-eligible**: at least one unfinished scenario exists — ANY size, including tiny/medium tails. Leftover work is never abandoned behind new-feature planning.
    - **Empty backlog**: zero unfinished scenarios, or the user explicitly bypassed the backlog.
 
 3. **Route**
+   - If an open bundle exists → `Skill(skill="stv:do-work")` to finish it
    - If execution-eligible → `Skill(skill="stv:what-we-have-to-work")` to propose 1-3 bundles
    - If empty backlog (or explicit bypass) → `Skill(skill="stv:plan-new-task")` to propose new features
 

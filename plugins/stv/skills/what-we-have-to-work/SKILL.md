@@ -9,11 +9,7 @@ description: "Use when unfinished trace scenarios exist and the next execution s
 
 Turn unfinished scenarios from `docs/*/trace.md` into up to three clear work bundles and get a fast user selection.
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## Workflow
 
@@ -58,7 +54,7 @@ If you want a different bundle, say what to include.
 ```
 
 5. **After user selection**
-   - Confirm the selected bundle
+   - The reply is the go-ahead: hand the bundle over without another confirmation
    - Invoke `Skill(skill="stv:do-work")` passing the selected bundle contract verbatim — `trace_path` and `scenario_ids` MUST survive the handoff unchanged; do-work must not rescan the project when this contract is provided.
    - Validate before handoff: `trace_path` resolves to an existing trace file and every `scenario_ids` entry exists in that trace's Implementation Status; on mismatch, stop with a targeted-scope error instead of handing off.
 

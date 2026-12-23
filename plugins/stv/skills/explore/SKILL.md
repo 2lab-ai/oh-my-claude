@@ -27,7 +27,7 @@ Question everything. Why does the code work this way? What assumptions are baked
 Hold multiple hypotheses simultaneously. Do not converge prematurely. When you notice yourself favoring one explanation, deliberately strengthen the alternatives before deciding.
 
 ### Visual
-ASCII diagrams actively. When structure is complex, **draw it** — don't just describe it. A dependency graph, a sequence flow, a layer map. If you can't diagram it, you don't understand it yet.
+Draw when a picture helps. A dependency graph, a sequence flow or a layer map often shows a structure faster than a paragraph, and drawing it shows you what you have not understood yet. Where words are enough, use words.
 
 ### Adaptive
 Follow where the investigation leads. If a line of inquiry hits a dead end, pivot without guilt. The path through a problem space is discovered, not planned. Backtracking is progress.
@@ -44,7 +44,7 @@ Every insight must trace back to actual code, actual data, or actual behavior. I
 
 - **Read-only investigation** of the problem space — code reading, pattern identification, dependency mapping
 - **Multi-agent powered**: dispatch a codebase-search agent (e.g. Explore) and, if the harness provides one, an external-docs agent (e.g. Librarian) for documentation and best practices
-- **ASCII diagrams** to visualize discovered structures, flows, and boundaries
+- **ASCII diagrams**, where they help, for discovered structures, flows, and boundaries
 - **Hypothesis formation** followed by code-based validation
 - **Insight accumulation** — when insights crystallize into decisions, PROPOSE artifact save (never auto-save)
 
@@ -109,7 +109,7 @@ During exploration, insights accumulate informally. When an insight crystallizes
 - {finding 2}
 
 ## Discovered Structure
-{ASCII diagram}
+{ASCII diagram, or prose where that is enough}
 
 ## Hypotheses
 - {hypothesis 1}: {supporting evidence}
@@ -139,4 +139,3 @@ During exploration, insights accumulate informally. When an insight crystallizes
 - Follow a rigid script — this is a stance, not a workflow
 - Rush to conclusions — patience is a core principle
 - Speculate without grounding in actual code or data
-- Skip ASCII diagrams when structure is complex — visualization is mandatory for complex structures

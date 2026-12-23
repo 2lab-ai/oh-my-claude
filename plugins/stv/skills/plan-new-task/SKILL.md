@@ -9,11 +9,7 @@ description: "Use when the trace backlog has ZERO unfinished scenarios (or the u
 
 When the backlog is empty (zero unfinished scenarios) — or the user explicitly bypasses remaining work — proactively propose new feature work based on completed features and project context, then create structured STV artifacts using `stv:new-task`.
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## Workflow
 

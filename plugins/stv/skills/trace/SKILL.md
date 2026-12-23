@@ -11,11 +11,7 @@ description: "Use when a spec.md exists and per-scenario vertical traces + RED c
 
 ---
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-**Apply this gate to every decision. switching cost < small → autonomous judgment, == small → autonomous decision + report, >= medium → ask the user.**
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot.
 
 ---
 
@@ -23,7 +19,7 @@ description: "Use when a spec.md exists and per-scenario vertical traces + RED c
 
 1. **Read spec**: Read spec.md at the specified path
    - If spec doesn't exist → guide user to run `stv:spec` first
-2. **Explore codebase** (Agent:Explore):
+2. **Fill the gaps in the existing exploration** (Agent:Explore): start from spec.md 5.5 Integration Points and whatever this session already found, and look up only what the traces still need. If neither names any code, do the full lookup:
    - Locate existing code corresponding to spec's API endpoints
    - Analyze implementation patterns of similar existing features
    - Map related types: DB entities, DTOs, enums, etc.
@@ -32,7 +28,7 @@ description: "Use when a spec.md exists and per-scenario vertical traces + RED c
 ## Phase 2: Trace Interview
 
 Interview to confirm the concrete flow for each scenario.
-**Apply Decision Gate: tiny/small → autonomous judgment, medium+ only → ask.**
+Ask only what the decision gate leaves to the user; decide the rest and record it in Auto-Decisions.
 
 ### Update Mode (existing trace detected)
 
@@ -43,15 +39,17 @@ If a trace.md already exists for this feature:
 4. Interview focuses only on changed/new scenarios (existing verified scenarios are preserved)
 5. Update trace body in-place + append Delta Log entry
 
-### Question targets (medium+ switching cost)
+### Question targets (intent is open, or it cannot be undone cheaply)
 
-- Specific field values stored in DB and transformation rules
-- Business rules for error paths (which condition triggers which error?)
-- Call ordering and transaction boundaries across multiple services
-- Dependencies between side-effects (if A fails, what happens to B?)
+- Changes to what stored data already in use means: field values, transformation rules, how long it is kept
+- Business rules the spec leaves open (which condition triggers which error?)
+- What the user wants to happen to side effect B when A fails, if the spec does not say
+- Changes to who may access what, or to a published contract others already use
 
-### Autonomous judgment targets (small or below)
+### Decide and record
 
+- Field values and transformation rules for data nobody uses yet
+- Call ordering and transaction boundaries across services
 - Validation flows identical to existing patterns
 - Auth checks identical to existing patterns
 - Error mappings identical to existing patterns (e.g., ArgumentException → BadRequest)
@@ -61,7 +59,7 @@ If a trace.md already exists for this feature:
 
 - [ ] Vertical Trace document written for every scenario (FULL or COMPACT per the Granularity Rule)
 - [ ] Scenarios with a UI/client surface include Section 0 (client leg + return leg)
-- [ ] Each FULL trace includes all 7 sections (API Entry, Input, Layer Flow, Side Effects, Error Paths, Output, Observability); a COMPACT trace (Granularity Rule) includes Sections 1, 2, 6 + a one-line Layer Flow + a mandatory `Files:` list (File Map source) and opens with the marker line `> Compact trace — granularity rule applied`
+- [ ] Each FULL trace includes Sections 1–7 (API Entry, Input, Layer Flow, Side Effects, Error Paths, Output, Observability); a COMPACT trace (Granularity Rule) includes Sections 1, 2, 6 + a one-line Layer Flow + a mandatory `Files:` list (File Map source) and opens with the marker line `> Compact trace — granularity rule applied`
 - [ ] Parameter transformation arrows specified in Layer Flow (Request.X → Command.Y → Entity.Z → table.column)
 - [ ] All 4 categories of Contract Tests written
 - [ ] All Contract Tests confirmed RED (compile but fail)
@@ -69,9 +67,9 @@ If a trace.md already exists for this feature:
 
 ## Phase 3: Vertical Trace Writing
 
-Document the complete call stack per scenario in **7-Section Vertical Trace Minimum Field Spec** format.
+Document the complete call stack per scenario in **7+1-Section Vertical Trace Minimum Field Spec** format: Section 0 (Client Surface) when the feature has a UI/client, plus Sections 1–7.
 
-### 7-Section Vertical Trace Format
+### 7+1-Section Vertical Trace Format
 
 **Format is flexible (Markdown, YAML, JSON, etc.), but if any of the following fields are missing, bugs can hide in the gaps. All sections must be included.**
 
@@ -220,7 +218,7 @@ Files:
 
 Contract Tests (RED): `PartnerList_HappyPath` (Happy Path, §6)
 Implementation Status row: `| 4. Partner list query | done | RED | — | Ready |`
-→ after work: tests GREEN, both Files: entries in `git diff`, conformance §1/§2/§6 ✓
+→ after work: tests GREEN, both Files: entries changed since the bundle start, conformance §1/§2/§6 pass
 → `| 4. Partner list query | done | GREEN | Verified | Complete |`
 ```
 
@@ -287,6 +285,12 @@ Derive tests from each scenario in the trace document.
 
 ## Scenario 1 — {title}
 
+### 0. Client Surface [when the feature has a UI/client]
+- Entry: {screen/component + user action}
+- Transformation: UI.field → Request.X
+- Response rendering: Response.field → UI state/display
+- Error display: {each Section 5 error → what the user sees}
+
 ### 1. API Entry
 - HTTP Method: {method}
 - Path: {path}
@@ -312,6 +316,8 @@ Derive tests from each scenario in the trace document.
 #### 3c. Repository/DB
 - Transaction: {boundary}
 - Mapping: Entity.Z → table.column
+- Persisted files:
+  - `{path}` — {role}
 
 ### 4. Side Effects
 - DB INSERT: {table} ({columns})
@@ -341,7 +347,7 @@ Derive tests from each scenario in the trace document.
 ---
 
 ## Auto-Decisions
-{Content autonomously decided via Decision Gate}
+{Decisions made without asking, via the decision gate: decision, rationale, how to undo}
 
 ## Implementation Status
 | Scenario | Trace | Tests | Verify | Status |
@@ -385,7 +391,7 @@ Append a `## Delta Log` section at the end of trace.md. ("Delta Log" is the sect
 - **Scenario M — {title}**: {what changed and why}
   - Before: {brief description of previous behavior}
   - After: {brief description of new behavior}
-  - Affected sections: {list of 7-section parts that changed}
+  - Affected sections: {which of Sections 0–7 changed}
   - Contract tests updated: {test names}
 
 #### REMOVED Scenarios

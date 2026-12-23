@@ -10,7 +10,7 @@ Fires when unfinished trace scenarios exist and the next execution scope must be
 ## 3. Workflow Trace
 `unfinished scenarios → 1-3 bundles → user selection → bundle contract {"trace_path","scenario_ids","size","rationale"} → validation (trace_path resolves, every id exists) → stv:do-work handoff (contract survives verbatim)`
 
-Steps: (1) Glob `docs/*/trace.md`, read each Implementation Status table, collect unfinished scenarios with feature, dependencies, size estimate; note which have `docs/{feature}/spec.md`. (2) Shape backlog into bundles. (3) Build 1-3 bundles. (4) Present options. (5) On selection, confirm and hand off. (6) Empty backlog → plan-new-task.
+Steps: (1) Glob `docs/*/trace.md`, read each Implementation Status table, collect unfinished scenarios with feature, dependencies, size estimate; note which have `docs/{feature}/spec.md`. (2) Shape backlog into bundles. (3) Build 1-3 bundles. (4) Present options. (5) On selection, validate and hand off; the reply is the go-ahead, so no second confirmation. (6) Empty backlog → plan-new-task.
 
 Bundling rules:
 - Every unfinished scenario is execution-eligible — any size, small/medium tails included; do NOT reroute to plan-new-task just because the backlog is small.

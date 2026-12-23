@@ -11,11 +11,7 @@ description: "Use when a trace.md with unfinished scenarios exists and the user 
 
 Core principle: Scan trace.md for ready scenarios → Bundle into work chunks → Execute with stv:work → Commit → Repeat.
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## When to Use
 
@@ -43,15 +39,20 @@ Phase D: Loop Decision
     ↓ (loop back to A or stop)
 ```
 
-### Phase A: Task Selection (~5min)
+### Phase A: Task Selection
 
 **Goal**: Select unfinished scenarios from trace.md and bundle for execution.
 
-0. **Honor an explicit bundle contract** (if provided)
+0. **Finish an open bundle first**
+   - A trace that still has a `Bundle start` line holds a bundle that was cut off before its gates and its commit. With a contract, look for the line in the contract's trace only; without one, look in every `docs/*/trace.md`. Take that bundle to Phase B with the scenarios the line names, even if the table already marks them Complete, and finish it through Finalize. Its scenarios are the File Map source for that pass.
+   - Then run the scenarios of the contract, if one was handed over, and stop as Phase D says. An open bundle never uses up the contract.
+
+   **Honor an explicit bundle contract** (if provided)
    - Input: `{"trace_path": "docs/{feature}/trace.md", "scenario_ids": ["1","2"], "size": "...", "rationale": "..."}`
    - Validate: `trace_path` exists; every `scenario_ids` entry is present in that trace's Implementation Status. On mismatch → stop with a targeted-scope error (do NOT widen scope to recover).
    - When the contract is valid: SKIP global trace discovery (steps 1 and the scan part of 3) — the contract IS the scope. Still extract the File Map (step 2) for the selected scenarios.
    - Rescanning the entire project despite an explicit contract is a contract violation.
+   - The contract is also the end of the run: Phase D stops when its scenarios are done.
 
 1. **Scan trace files**
    - Glob for `docs/*/trace.md` across the project
@@ -63,12 +64,12 @@ Phase D: Loop Decision
      - Section 3c "Persisted files" — backtick-quoted paths under `- Persisted files:`
      - Section 4 "Side Effects" — paths after `UPDATE:`, `INSERT:`, `DELETE:`
      - COMPACT scenarios (marker `> Compact trace`) — backtick-quoted paths under their `Files:` list
-   - Deduplicate across all scenarios → **File Map Checklist**
+   - Deduplicate. Once the bundle is fixed (step 4, or the contract), keep only the files its scenarios name → **File Map Checklist**
    - This is the real completion checklist. Tests are a subset; File Map is the whole.
 
 3. **Prioritize scenarios**
    - Respect dependency order (earlier scenarios first)
-   - **Integration-first tiebreaker**: among scenarios at the same dependency level, prioritize those whose File Map entries include existing files with 200+ lines. These core pipeline files are the work most likely to be deferred — do them first.
+   - **Integration-first tiebreaker**: among scenarios at the same dependency level, prioritize those whose File Map entries include existing files with 200+ lines. These core pipeline files are where the new parts get wired in, and they are the work most likely to be put off — do them first.
    - Group by feature if multiple features have ready scenarios
    - Estimate combined size tier
 
@@ -78,7 +79,9 @@ Phase D: Loop Decision
    - If total > xlarge: split into multiple bundles, execute first bundle
    - Cap at xlarge per bundle
 
-5. **Present bundle to user**
+5. **Show the bundle, then start**
+   - If the bundle was handed over, the user has already seen and chosen it: skip this step and go to Phase B.
+   - Otherwise post the summary below and go to Phase B without waiting for an answer. The choice of bundle can be changed at any point, so it needs no approval.
 
 ```markdown
 ## Work Bundle
@@ -99,13 +102,20 @@ Trace: docs/{feature}/trace.md
 Estimated total: {tier}
 
 Contract: {"trace_path": "...", "scenario_ids": [...]}
-
-Proceed? (or adjust bundle)
 ```
 
 ### Phase B: STV Work Execution
 
 **Goal**: Implement the bundled scenarios using stv:work.
+
+**Record the starting commit** before any code changes. Write the output of `git rev-parse HEAD` on a line under the Implementation Status table of trace.md:
+
+```markdown
+Bundle start: {commit} (scenarios {ids})
+Already changed at the start: {File Map files that `git -c core.quotepath=off status --porcelain -uall` lists now, or "none"}
+```
+
+The File Map gate compares against this commit, so both lines have to outlast a commit and a context reset. If the first line already names these scenarios, the bundle is being resumed: keep both. In a repository without a commit, use the empty tree (`git hash-object -t tree /dev/null`) as the starting commit.
 
 ```
 Skill(skill="stv:work") invoked
@@ -118,22 +128,28 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
 
 **After stv:work completes:**
 
-1. **File Map Completion Gate** (MANDATORY — before quality gates)
+1. **File Map Completion Gate** (before the gates below)
 
-   For each file in the File Map Checklist:
-   - Check: was this file modified? (`git diff --name-only`)
-   - Mark as: modified / NOT modified
+   List every file changed since the bundle started. `<start>` is the commit on the `Bundle start` line; the first command covers edited, staged and committed files, the second covers new files that are not staged yet:
 
-   IF any File Map file is NOT modified:
-   - List unmodified files with their trace scenario references
-   - For each unmodified file:
-     a. Re-read the trace scenario(s) that reference this file
-     b. Determine what change was required
-     c. Implement the missing change
-     d. Re-run tests
-   - Re-check File Map. Do NOT proceed until all files are modified.
+   ```bash
+   root="$(git rev-parse --show-toplevel)"
+   git -C "$root" -c core.quotepath=off diff --name-only --no-renames <start>
+   git -C "$root" -c core.quotepath=off ls-files --others --exclude-standard
+   ```
 
-   ★ Tests GREEN alone is NOT sufficient. File Map 100% = the real completion gate.
+   Both print paths from the repository root. Compare them with the File Map Checklist.
+
+   A file listed under `Already changed at the start` appears whether or not this bundle touched it. For those files, open the diff (or the file itself when it is untracked, because `git diff` shows nothing for it) and check that the change the scenario asks for is there; if it is not, treat the file as missing from the list. A git-ignored file never appears: check it by opening it.
+
+   For each File Map file that is not in the list, re-read the trace scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
+   - **The change is missing** → implement it and re-run the tests.
+   - **The change is already in place** (an earlier bundle made it) → leave the file alone and note the `file:line` that does what the scenario asks.
+   - **The trace is wrong** (the scenario works as specified without touching this file) → take the file out of the trace, write the file and the reason in the trace's `## Trace Deviations` section, and go on. This edits the file list only; if a contract test would have to change too, the scenario itself changes, and that goes through the Delta Protocol of `stv:trace` first.
+
+   Go on when no File Map file is open.
+
+   Passing tests alone do not close a bundle: they do not show that the integration code is wired in or the config updated. The File Map does.
 
 2. **Gap Detection Gate** (before quality gates)
    - Re-read spec.md for the feature
@@ -152,7 +168,7 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
    npm run lint    # if applicable
    ```
 
-4. **Spec Re-verification** (MANDATORY — before commit)
+4. **Spec Re-verification** (before commit)
 
    Re-read the spec.md referenced in trace.md.
    For each acceptance criterion in the spec:
@@ -163,13 +179,13 @@ Pass the same targeted scope: trace_path + scenario_ids. stv:work iterates ONLY 
    IF any spec requirement is not implemented:
    → Implement it now, re-run quality gates.
 
-
 5. **Finalize (environment-dependent)**
+   - Remove the `Bundle start` and `Already changed at the start` lines from trace.md; the next bundle writes its own.
    - Commit with a detailed message referencing trace scenarios (default everywhere a git repo exists).
    - Push / open a PR only where the host environment's workflow policy allows it; pushing to protected or default branches without the host's ship gate is forbidden.
    - If no git policy is known for the environment, commit locally and report — do not invent a push step.
 
-### Phase C: Context Check (~1min)
+### Phase C: Context Check
 
 **Goal**: Prevent context overflow.
 
@@ -182,11 +198,12 @@ OTHERWISE (no context signal available):
 /compact is host-specific and optional — never assume it exists.
 ```
 
-### Phase D: Loop Decision (~1min)
+### Phase D: Loop Decision
 
 **Goal**: Decide whether to continue autonomous work.
 
-**Continue to Phase A if:**
+**Continue to Phase A if all of these hold:**
+- No bundle contract was handed over: the user or the calling skill chose those scenarios, not the rest of the trace
 - More unfinished scenarios exist in trace.md
 - All requirements understood
 - No blockers
@@ -194,8 +211,9 @@ OTHERWISE (no context signal available):
 
 **Stop and report to user if:**
 - All scenarios complete (feature done)
-- Requirements unclear or ambiguous
-- Architectural decision needed (switching cost >= medium, can't use generic pattern)
+- The handed-over bundle is done; list the scenarios left in the trace under Remaining
+- Requirements are unclear, and neither the request, the code nor the conversation settles them
+- A decision came up that the decision gate leaves to the user
 - Context near limit
 - Major milestone reached
 - Gap detected and autonomous correction failed (2nd gap = escalate)
@@ -213,6 +231,9 @@ OTHERWISE (no context signal available):
 - {M} scenarios still pending
 - Next: Scenario {n} — {title}
 
+### Decisions made without asking
+- {decision — why — how to undo, or "none"}
+
 ### Quality
 - Tests: {pass}/{total} passing
 - Build: clean / {N} errors
@@ -223,24 +244,24 @@ OTHERWISE (no context signal available):
 → Or `stv:work docs/{feature}/trace.md` for specific trace
 ```
 
-## Mid-Implementation Decision Thresholds
+## Decisions During Execution
 
-During execution, unexpected architectural decisions may arise.
-
-**Default thresholds**: `auto_decide <= small (~20 lines)`, `must_ask >= medium (~50 lines)`
+Unexpected decisions come up while implementing. Apply the decision gate to each:
 
 ```
 for each unexpected decision:
-  if switching_cost <= small:
-    → Autonomous decision + record in Auto-Decision Log
-    → If small tier, report result to user
-  elif switching_cost >= medium:
-    → Check if switching cost can be reduced via generic architecture
-      → If reducible: autonomous decision + log
-      → If not reducible: move to Phase D and ask the user
+  if it can be undone (design, file structure, library, internal interface):
+    → decide, record it in the Auto-Decision Log, go on
+  elif stored data in use or a published contract, and a route exists that
+       leaves the old one intact (a new column, the old endpoint kept):
+    → take that route, record it in the Auto-Decision Log, go on
+  else (money, permissions, security, secrets, anything sent or released
+       outside, or no such route):
+    → finish the scenarios of this bundle that do not depend on the answer,
+      then move to Phase D and ask the user
 ```
 
-**Auto-Decision Log format:** See `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` for the full template. Minimum fields: Decision, switching cost tier, Rationale, Impact if changed.
+**Auto-Decision Log format:** see `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md`. Minimum fields: Decision, Rationale, How to undo.
 
 ## Integration with Other Skills
 
@@ -253,41 +274,23 @@ for each unexpected decision:
 
 **PRECONDITIONS:**
 - `docs/{feature}/trace.md` must exist
-- trace.md must have unfinished scenarios
+- trace.md must have unfinished scenarios or a `Bundle start` line
 - If not → guide to `stv:new-task`
 
-## Common Mistakes
-
-| Mistake | Fix |
-|---------|-----|
-| Attempting execution without trace | Check docs/*/trace.md first |
-| Ignoring bundle size | Target xlarge, cap at xlarge |
-| Skipping quality gates | Run test/build/lint every time |
-| Context overflow | Checkpoint at bundle boundaries; use context signals only if the harness provides them |
-| Stopping for trivial decisions | switching cost <= small → autonomous decision |
-| File Map files not all modified | Run File Map Completion Gate before quality gates |
-| Ignoring an explicit bundle contract and rescanning the repo | Honor {trace_path, scenario_ids}; scope widening is a contract violation |
-
-## Anti-Patterns — Known Failure Modes
-
-| Anti-Pattern | Symptom | Fix |
-|-------------|---------|-----|
-| "Test pass = done" bias | All tests GREEN but integration code not wired, config not updated | File Map Gate + Spec Re-verification catch the gap between "tests pass" and "feature works" |
-| File Map as decoration | trace lists 5 files, only 3 modified — files without tests skipped | Extract File Map in Phase A, gate on it in Phase B. Every File Map file (Section 3c/4, or a compact scenario's `Files:`) MUST show a diff |
-| Complexity avoidance | New utility files created but 500-line core pipeline file untouched | Integration-first ordering. Large existing files get priority. The wiring IS the feature |
-
-★ Parts assembled without wiring do not work. Assembly is not optional — it is the feature.
-
-## NEVER
+## Do Not
 
 - Start implementation without trace.md
-- Skip quality gates
-- Skip gap detection gate (runs BEFORE quality gates)
-- Ignore context management
-- Skip logging autonomous decisions
-- Attempt more than 1 autonomous gap correction per bundle (escalate on 2nd)
-- Declare work complete when File Map has unmodified files
-- Skip Spec Re-verification before commit
+- Widen scope beyond a provided bundle contract (trace_path + scenario_ids), or rescan the project despite one
+- Stop to ask about a decision that can be undone
+- Leave a decision you made yourself unlogged
+- Build new helper files and leave the core file they plug into untouched — parts without wiring do not work, and the wiring is the feature
+- Declare work complete while a File Map file is still open (neither changed, already in place, nor taken out of the trace with a reason)
+- Take a file out of the trace because the change is hard or was put off
+- Edit a contract test to make it pass
 - Treat test coverage as equivalent to spec coverage
-- Widen scope beyond a provided bundle contract (trace_path + scenario_ids)
-- Push to a protected/default branch without the host environment's ship gate
+- Skip the gap detection gate, which runs before the quality gates
+- Attempt more than one autonomous gap correction per bundle (escalate on the second)
+- Skip quality gates (test, build, lint)
+- Skip Spec Re-verification before commit
+- Run past a bundle boundary without a checkpoint in trace.md
+- Push to a protected or default branch without the host environment's ship gate

@@ -28,7 +28,7 @@ Exit conditions (transition when insight crystallizes):
 Six stance principles (not steps):
 - **Curious** — question every assumption; follow every "that's interesting" thread.
 - **Open** — hold multiple hypotheses; strengthen alternatives before converging.
-- **Visual** — draw ASCII diagrams; if you can't diagram it, you don't understand it yet.
+- **Visual** — draw when a picture helps; where words are enough, use words.
 - **Adaptive** — follow where inquiry leads; backtracking is progress.
 - **Patient** — sit with ambiguity; the urge to "just start building" = under-explored.
 - **Grounded** — every insight traces to actual code/data/behavior; no "probably".
@@ -61,13 +61,12 @@ Note: this stance is now also embedded as **stv:spec Step 0.5** (mandatory unkno
 - NEVER follow a rigid script — this is a stance, not a workflow.
 - NEVER rush to conclusions — patience is a core principle.
 - NEVER speculate without grounding in actual code/data.
-- NEVER skip ASCII diagrams when structure is complex — visualization is mandatory there.
 
 ## 6. Acceptance Checklist
 
 - [ ] No files written or code changed during the session (read-only honored).
 - [ ] Insights traced to concrete code/data, not speculation.
-- [ ] Complex structures visualized with ASCII diagrams.
+- [ ] ASCII diagrams used where they help.
 - [ ] Any artifact save was proposed and user-consented, in the exploration.md format.
 - [ ] Session exits with a recommended next step (spec / debug / clarify / direct impl).
 

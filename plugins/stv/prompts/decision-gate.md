@@ -1,14 +1,71 @@
-# Decision Gate — Autonomous Judgment vs User Question Discriminator
+# Decision Gate — Decide or Ask
 
 ## Core Principle
 
-**Maximize autonomous judgment. Only ask about things that are hard to change later.**
+**Decide what can be undone. Ask about what cannot.**
 
-For every technical decision, estimate "How many lines would need to change to reverse this later?" (switching cost), then act according to that tier.
+A decision that can be undone costs, at worst, the edit that undoes it; a question stops the work until the user answers. The number of lines does not settle who decides: one line can delete stored data, and five hundred lines on a branch come back with one revert.
 
-## Switching Cost Tiers
+## Who Decides
 
-| Tier   | Lines  | Example                                    |
+**Ask the user when the decision cannot be undone cheaply:**
+
+- It deletes, rewrites or changes the meaning of stored data that is already in use, including how long that data is kept.
+- It spends or moves money.
+- It changes permissions, security or secrets.
+- People outside will see or rely on it once it is out: a message sent, a public release or production deploy, a published API or wire contract that others already use.
+
+**Also ask when the intent is unclear** and neither the request, the code nor the earlier conversation settles it. That is a question about what the user wants, not a request for permission.
+
+**Decide everything else, do it, and write it down:** names, file layout, styling, error text, internal interfaces, library choice, a schema on a branch that nobody runs yet.
+
+## Decision Algorithm
+
+```
+for each decision:
+  1. Is the user's intent unclear, with nothing in the request, the code
+     or the earlier conversation that settles it?
+       yes → ask what the user wants
+
+  2. Does it fall under one of the four "cannot be undone cheaply" cases?
+       no  → decide, do it, record it
+       yes → money, permissions, security, secrets, a message sent,
+             a public release or production deploy:
+               ask the user before acting
+             stored data in use, or a contract others already use:
+               look for a route that leaves the old one intact
+               (a new column beside the old one, the old endpoint kept)
+               found     → take that route, record it. Releasing it, or running
+                           it against the data in use, is still asked
+               not found → ask the user before acting
+```
+
+**When no user is available** (an unattended run), an irreversible decision goes to the `trinity` consult skill if the environment provides one. If it does not, stop before that step and report the open decision. It is never taken silently.
+
+## Recording a Decision
+
+Write each decision you made yourself in the Auto-Decisions section of spec.md or trace.md, and list them in the closing report, so the user can overturn one without searching for it:
+
+```markdown
+### Auto-Decision: [Decision Title]
+- **Decision**: [Selected option]
+- **Rationale**: [Why this was decided]
+- **How to undo**: [What to change to reverse it later]
+```
+
+## What a Question Contains
+
+1. **Why it is asked** — which of the four cases applies, or what is unclear about the intent
+2. **Current state** — code or design snippets
+3. **Specific action for each option** — which files, what changes, what cannot be undone afterwards
+4. **Trade-offs** — pros, cons, risks
+5. **Recommendation** — why this direction is preferred
+
+## Sizing Table
+
+Size is the expected code change (added + deleted lines). It is used for two things: splitting work (one bundle or issue, several, or stop and split) and deciding how much review the work gets. It does not decide who decides.
+
+| Tier   | Lines  | Typical shape                              |
 |--------|--------|--------------------------------------------|
 | tiny   | ~5     | Config values, constants, string literals   |
 | small  | ~20    | One function, one file, local refactor      |
@@ -16,86 +73,12 @@ For every technical decision, estimate "How many lines would need to change to r
 | large  | ~100   | Cross-cutting concerns, schema migrations   |
 | xlarge | ~500   | Architecture shift, framework replacement   |
 
-## Decision Algorithm
+Work above xlarge is split before it starts.
 
-```
-for each decision:
-  1. Estimate switching_cost = how many lines to reverse this decision later?
+## Do Not
 
-  2. Business-meaning override: if the decision changes user-facing semantics —
-     wire/API contract shape, persisted data meaning, user-visible text/behavior,
-     money, permissions, retention — set switching_cost := max(switching_cost, medium)
-     before the branches below, REGARDLESS of line count (the override is wired into
-     the algorithm, not just prose).
-
-  3. if switching_cost < small (~20 lines):
-       → Autonomous judgment. Do not ask the user.
-       → Record decision log in spec/trace document.
-
-  4. elif switching_cost == small (~20 lines):
-       → Autonomous decision. Do not ask the user.
-       → Report the result to the user.
-       → Record decision log in spec/trace document.
-
-  5. elif switching_cost >= medium (~50 lines):
-       → Ask the user (AskUserQuestion)
-       → Must include [tier ~N lines] label
-       → Present options + trade-offs
-```
-
-## Business-Meaning Override
-
-Switching cost measures lines; it does not measure meaning. A one-line change to a
-default value can be a product decision. If user-facing semantics move, ask —
-line count alone never authorizes an autonomous decision.
-
-Examples that escalate despite tiny diffs: changing a response field's meaning or
-format, altering a default limit/price/permission, renaming a user-visible label,
-changing what gets persisted or for how long.
-
-## Small Autonomous Decision Report Format
-
-Small tier decisions are made autonomously, but results are reported to the user:
-
-```markdown
-### Auto-Decision: [Decision Title]
-- **Decision**: [Selected option]
-- **switching cost**: small (~N lines)
-- **Rationale**: [Why this was decided]
-- **Impact if changed**: [Where to modify if reversing later]
-```
-
-## Required Elements When Asking the User
-
-1. **`[tier ~N lines]` prefix** — Instantly conveys the weight of the decision
-2. **Current state** — Include code/design snippets
-3. **Specific action for each option** — Which files, what changes, effort level
-4. **Trade-offs** — Pros, cons, risks
-5. **Recommendation** — Why this direction is preferred
-
-## Autonomous Judgment Zone (switching cost < small) — Do NOT ask
-
-- Variable/function names, file locations, error message wording
-- Config values, constants, UI styling
-- Implementation approach within a single function
-
-EXCEPTION: the Business-Meaning Override beats this zone — user-facing semantic changes always escalate.
-
-## Autonomous Decision + Report Zone (switching cost == small) — Decide then report
-
-- Utility structure, DTO field names
-- Validation/auth flows identical to existing patterns
-- Refactoring within a single file
-
-## User Question Zone (switching cost >= medium) — Must ask
-
-- Data model/schema, architecture patterns
-- Major library choices, security approach
-- Interface design spanning multiple files
-
-## NEVER
-
-- Ask "just to be safe" without estimating switching cost
-- Ask the user without tier label
-- Increase user fatigue with trivial decisions
-- Skip reporting after small autonomous decisions
+- Ask for permission to do something that can be undone
+- Ask without naming what cannot be undone or what is unclear
+- Take an irreversible decision without an answer
+- Leave a decision you made yourself unrecorded
+- Use line count to settle who decides

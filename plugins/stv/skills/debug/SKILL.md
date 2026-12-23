@@ -1,6 +1,6 @@
 ---
 name: debug
-description: "Use when code behaves differently from expectations — 'why does this happen', 'find the bug', 'follow the callstack', symptom reports even without the word debugging. Blackbox methodology: AS-IS/TO-BE confirmation, callstack tracing recorded in a CWD-relative trace file, red-green fix."
+description: "Use when code behaves differently from expectations — 'why does this happen', 'find the bug', 'follow the callstack', symptom reports even without the word debugging. Blackbox methodology: AS-IS/TO-BE written down first, callstack tracing recorded in a CWD-relative trace file, red-green fix."
 ---
 
 # stv:debug: 'Blackbox Debugging'
@@ -10,14 +10,16 @@ Core constraint: **An unexplored branch is an unexamined branch.**
 
 ---
 
-## 1. Problem Definition — AS-IS / TO-BE Confirmation
+## 1. Problem Definition — AS-IS / TO-BE
 
-Before starting, always confirm with the user:
+Before tracing, write down how you understand the problem, in both directions:
 
 - **Forward**: "Did X, got Y → doing X should produce Z"
 - **Reverse**: "Got Y → should have been Z"
 
-The gap between AS-IS and TO-BE is the bug. **Do not start debugging without confirmation.**
+The gap between AS-IS and TO-BE is the bug. Put it at the top of trace.md, tell the user, and start tracing right away: an investigation changes nothing, and a wrong understanding can be corrected as soon as the user replies.
+
+If the report, the code and the conversation do not settle what TO-BE should be, ask that one question and keep tracing how the code arrives at AS-IS. TO-BE has to be settled before the fix, because the reproduction test asserts it.
 
 ## 2. Tracing — Follow the Callstack While Recording in trace.md
 
@@ -88,11 +90,11 @@ The above blackbox method covers **how to trace**. These principles cover **how 
 - 패턴: `waitFor(() => condition, timeout)` — 10ms 간격 폴링 + 타임아웃 필수.
 - 타이밍 테스트가 아닌데 임의 딜레이를 쓰면 flaky의 원흉.
 
-### 4e. Defense-in-Depth (버그 수정 후)
+### 4e. 검증을 더할 곳 (버그 수정 후)
 
-- 버그를 고친 뒤, **데이터가 지나는 모든 레이어에 검증을 추가**하라.
-- 4개 레이어: Entry Point → Business Logic → Environment Guard → Debug Instrumentation.
-- 한 곳만 막으면 다른 코드 경로로 우회된다. 구조적으로 불가능하게 만들어라.
+- 검증은 두 곳에만 더하라: **원인이 시작된 곳**과 **바깥 입력이 들어오는 곳**(사용자 입력, 외부 API 응답, 파일, 메시지).
+- 그 사이의 레이어마다 같은 검사를 되풀이하지 마라. 이미 막힌 값을 또 막는 코드는 일어날 수 없는 일을 처리하느라 읽을 것만 늘린다.
+- 같은 버그에 닿는 다른 코드 경로가 있으면 경로마다 검사를 붙이지 말고, 모든 경로가 지나는 원인 지점에서 막아라.
 
 ### 4f. 3회 실패 시 아키텍처 의심
 
@@ -114,13 +116,13 @@ The above blackbox method covers **how to trace**. These principles cover **how 
 
 ### Hypothesis 1: Search query runs without category filter
 - `SearchController.cs:45` → calls `SearchService.Query()`
-- `SearchService.cs:112` → check categoryFilter parameter → **passed as null** ✅ Likely
+- `SearchService.cs:112` → check categoryFilter parameter → **passed as null** → likely
 
 ### Hypothesis 2: DB table join is incorrect
-- `SearchRepository.cs:78` → check SQL → join is correct ❌ Ruled out
+- `SearchRepository.cs:78` → check SQL → join is correct → ruled out
 
 ### Hypothesis 3: Response mapping mixes in other entities
-- `SearchMapper.cs:34` → check mapping logic → correct ❌ Ruled out
+- `SearchMapper.cs:34` → check mapping logic → correct → ruled out
 
 ## Conclusion: Hypothesis 1 confirmed — categoryFilter passed as null to SearchService.Query()
 ```
