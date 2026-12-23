@@ -16,7 +16,7 @@ description: "Use when requirements and architecture need explicit definition be
 
 ## Step 0: Proposal — "Why are we doing this?"
 
-Before diving into the spec interview, establish the WHY in 60 seconds. This prevents direction drift on complex features.
+Before diving into the spec interview, establish the WHY briefly. This prevents direction drift on complex features.
 
 **Output a brief Proposal block (inline, not a separate file):**
 
@@ -32,7 +32,7 @@ Before diving into the spec interview, establish the WHY in 60 seconds. This pre
 - If the user already provided a clear WHY → extract it, write it down, move on
 - If WHY is unclear or absent → ask ONE question: "What problem does this solve, or what opportunity does this create?"
 - Proposal is embedded in spec.md Section 1 (Overview), not a separate artifact
-- Proposal takes < 1 minute. If it takes longer, the problem isn't understood yet → suggest `stv:explore` first
+- Keep the proposal to a few lines. If the WHY does not fit there, the problem isn't understood yet → suggest `stv:explore` first
 
 ---
 

@@ -316,6 +316,8 @@ Derive tests from each scenario in the trace document.
 #### 3c. Repository/DB
 - Transaction: {boundary}
 - Mapping: Entity.Z → table.column
+- Persisted files:
+  - `{path}` — {role}
 
 ### 4. Side Effects
 - DB INSERT: {table} ({columns})
