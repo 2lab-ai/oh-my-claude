@@ -11,11 +11,7 @@ description: "Use when trace scenarios need implementation to GREEN plus trace-c
 
 ---
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot.
 
 ---
 
@@ -24,12 +20,13 @@ Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single sou
 1. **Read trace**: Read trace.md at the specified path
    - If trace doesn't exist → guide user to run `stv:trace` first
 2. **Read spec**: Read the spec.md referenced in trace.md
-3. **Check RED tests**: Read contract test files and check current state
-   - Verify all tests are RED (FAIL)
-   - Warn if any test is not RED
-4. **Determine implementation order**: Scenario order in trace = implementation order
+3. **Resolve execution scope**: if `scenario_ids` were provided (bundle contract from do-work / what-we-have-to-work), the scenario loop operates ONLY on those rows (`targetedRows[] → verifyQueue[]`); if a provided id is not found in the trace, stop with a targeted-scope mismatch error. If omitted, all unfinished scenarios are in scope.
+4. **Record the starting commit**: under the Implementation Status table of trace.md, write `Bundle start: {commit} (scenarios {ids})` with the output of `git rev-parse HEAD`. If the line already names these scenarios (do-work wrote it, or the run is being resumed), keep it; otherwise replace it. File Map Verification compares against this commit.
+5. **Check RED tests**: for each in-scope scenario whose Tests column says RED, run its contract tests and verify they FAIL
+   - Warn if one passes: the test does not catch the missing behavior, or the behavior is already there
+   - Scenarios already marked GREEN are expected to pass; they need no warning
+6. **Determine implementation order**: Scenario order in trace = implementation order
    - If dependencies exist, implement dependencies first
-5. **Resolve execution scope**: if `scenario_ids` were provided (bundle contract from do-work / what-we-have-to-work), the scenario loop operates ONLY on those rows (`targetedRows[] → verifyQueue[]`); if a provided id is not found in the trace, stop with a targeted-scope mismatch error. If omitted, all unfinished scenarios are in scope.
 
 ## Phase 2: Implementation Loop (GREEN)
 
@@ -39,7 +36,7 @@ Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single sou
 for each scenario in scope (scenario_ids if provided, else all unfinished):
   1. Re-read the scenario's trace
   2. Implement code based on the trace's sections
-     - FULL trace: all 7 sections (+ Section 0 if present) —
+     - FULL trace: Sections 1–7 (+ Section 0 if present) —
        follow Layer Flow parameter transformation rules exactly,
        follow Side Effects exactly, follow Error Paths exactly
      - COMPACT trace (marker `> Compact trace`): Sections 1/2/6 +
@@ -119,7 +116,8 @@ If gap detected:
 
 ### Trace Conformance Checklist
 
-Verify each scenario in trace.md against the 7-section criteria. COMPACT scenarios
+Verify each scenario in trace.md against the 7+1-section criteria: Section 0 (Client
+Surface) when the trace has one, plus Sections 1–7. COMPACT scenarios
 (marker `> Compact trace — granularity rule applied`) are verified against Sections
 1, 2, 6 + their `Files:` list only — do not demand the omitted sections:
 
@@ -181,8 +179,8 @@ Mismatch found →
      → Update trace.md → Update related tests → Re-verify
   2. If code is wrong (trace is correct):
      → Fix code → Re-run tests → Re-verify
-  3. If judgment is difficult:
-     → Ask the user
+  3. If neither the spec, the request nor the code settles which is right:
+     → Ask the user (a question about what they want)
 
 ★ Either way, trace and code must always be synchronized.
 ★ Record modification history in the Trace Deviations section of trace.md.
@@ -193,7 +191,7 @@ Mismatch found →
 ```
 while (unverified scenarios remain IN SCOPE):
   1. Select next unverified in-scope scenario
-  2. Read code and compare against trace using the 7-section criteria
+  2. Read code and compare against trace using the 7+1-section criteria
      (COMPACT scenario → Sections 1, 2, 6 + `Files:` list only)
   3. Mismatch → apply Mismatch Handling Protocol
   4. After fixes, re-run related tests
@@ -202,14 +200,22 @@ while (unverified scenarios remain IN SCOPE):
 
 ### File Map Verification (after scenario verify loop)
 
-After all in-scope scenarios pass the 7-section verify:
+After all in-scope scenarios pass the 7+1-section verify:
 
 1. Extract all file paths from Section 3c (Persisted files) and Section 4 (Side Effects) — for COMPACT scenarios, from their `Files:` list — across all **in-scope** scenarios (scenario_ids if provided, else all); files referenced only by out-of-scope scenarios must NOT enter the File Map, or targeted execution silently widens scope
-2. Check each file against `git diff --name-only` to confirm modification
-3. For any unmodified file:
-   - Read the scenario(s) that reference it
-   - Determine required change from trace
-   - Implement and re-run tests
+2. List every file changed since the bundle started. `<start>` is the commit on the `Bundle start` line; the first command covers edited, staged and committed files, the second covers new files that are not staged yet:
+
+   ```bash
+   root="$(git rev-parse --show-toplevel)"
+   git -C "$root" diff --name-only --no-renames <start>
+   git -C "$root" ls-files --others --exclude-standard
+   ```
+
+   Both print paths from the repository root.
+3. For each File Map file that is not in that list, read the scenario(s) that reference it, work out what change they ask for, and settle it one of three ways:
+   - **The change is missing** → implement it and re-run the tests
+   - **The change is already in place** (an earlier run made it) → leave the file alone and note the `file:line` that does what the scenario asks
+   - **The trace is wrong** (the scenario works as specified without touching this file) → apply the Mismatch Handling Protocol: take the file out of the trace, write the file and the reason in Trace Deviations, and go on. A change that is hard or was put off is not a wrong trace. This edits the file list only; if a contract test would have to change too, the scenario itself changes and goes through the Delta Protocol first.
 4. Report File Map coverage in Phase 4 completion report
 
 ★ Tests are a subset of the spec. File Map is the full modification surface.
@@ -228,11 +234,13 @@ After all scenarios are GREEN + Verified:
 | 2. {title} | done | GREEN | Verified | Complete |
 
 ## Trace Deviations
-{Parts that deviated from trace during implementation and reasons. "None" if empty}
+{Parts that deviated from trace during implementation and reasons, including files taken out of the trace. "None" if empty}
 
 ## Verified At
 {date} — All {N} scenarios GREEN + Verified
 ```
+
+Then remove the `Bundle start` line. Leave it in place when do-work called this skill: do-work still needs it for its own File Map gate and removes it afterwards.
 
 ### Report to user
 
@@ -254,8 +262,9 @@ Scope: {all | targeted: scenario_ids}
 
 ### File Map Coverage
 - Trace File Map: {N} files
-- Modified: {N}/{N}
-- Unmodified: {list or "none"}
+- Changed since the bundle start: {N}
+- Already in place: {file:line list or "none"}
+- Taken out of the trace: {file + reason list or "none"}
 
 ### Next Steps
 - [ ] Code review
@@ -269,7 +278,7 @@ Scope: {all | targeted: scenario_ids}
 - [ ] Trace Conformance verification complete (0 mismatches)
 - [ ] Trace document and code are synchronized
 - [ ] If trace or code was modified due to mismatches, modification history recorded in Trace Deviations
-- [ ] All in-scope File Map files are modified — Section 3c + Section 4 for FULL scenarios, the `Files:` list for COMPACT scenarios (File Map 100%)
+- [ ] Every in-scope File Map file — Section 3c + Section 4 for FULL scenarios, the `Files:` list for COMPACT scenarios — is changed since the bundle start, already in place with a `file:line`, or taken out of the trace with a reason
 - [ ] Integration/wiring code verified beyond test coverage (spec acceptance criteria cross-check)
 
 ## Actions, Not Phases — Artifact Backtrack Protocol
@@ -299,10 +308,10 @@ Is the issue in trace only (implementation detail)?
 │   ├── Update contract tests
 │   └── Continue implementation
 └── NO → Issue is in spec (requirement/architecture level)
-    ├── Is it a small correction (switching cost < medium)?
+    ├── Do the goal and the architecture stay the same?
     │   ├── YES → Fix spec.md + trace.md in-place
     │   └── Continue implementation
-    └── Is it a fundamental change (switching cost >= medium)?
+    └── Does the goal or the architecture change?
         ├── Apply Update vs New decision tree
         ├── If UPDATE → re-invoke stv:spec, then stv:trace
         └── If NEW → stop current work, start new spec
@@ -324,7 +333,7 @@ Is the issue in trace only (implementation detail)?
 - Leave trace and code out of sync
 - Skip gap self-check before trace verify
 - Ignore detected gaps — gap correction takes priority over all other fixes
-- Declare "complete" with unmodified File Map files
+- Declare "complete" while a File Map file is still open (neither changed, already in place, nor taken out of the trace with a reason)
 - Treat test coverage as equivalent to spec coverage
 - Execute scenarios outside the provided scenario_ids scope (scope widening)
 - Mark Status=Complete while Verify is not 'Verified' (verification failure can never coexist with Complete)
