@@ -10,11 +10,7 @@ description: "Use when requirements and architecture need explicit definition be
 
 ---
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-**Apply this gate to every decision. switching cost < small → autonomous judgment, == small → autonomous decision + report, >= medium → ask the user.**
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot.
 
 ---
 
@@ -33,7 +29,7 @@ Before diving into the spec interview, establish the WHY in 60 seconds. This pre
 ```
 
 **Rules:**
-- If the user already provided a clear WHY → extract it, confirm, move on
+- If the user already provided a clear WHY → extract it, write it down, move on
 - If WHY is unclear or absent → ask ONE question: "What problem does this solve, or what opportunity does this create?"
 - Proposal is embedded in spec.md Section 1 (Overview), not a separate artifact
 - Proposal takes < 1 minute. If it takes longer, the problem isn't understood yet → suggest `stv:explore` first
@@ -44,13 +40,14 @@ Before diving into the spec interview, establish the WHY in 60 seconds. This pre
 
 **Before any interview question is asked, explore.** An interview run on an unexplored territory asks the user things the code already answers and misses the questions that matter. Exploration is not preparation for the spec — it is the first act of the spec.
 
-1. **Adopt the explore stance** — run `stv:explore` (read-only investigation) scoped to the feature. If the harness also provides a quadrant-walk unknowns skill (e.g. an `explore-unknowns` skill), use it to structure the output; otherwise structure it yourself as the unknowns map below.
-2. **Produce an unknowns map** before Step 1-1:
+1. **Start from what is already explored** — if the caller hands over exploration results (the Phase 1 summary of `stv:new-task`, a Context Brief from `stv:clarify`), put them on the map first and explore only what they leave open.
+2. **Adopt the explore stance** — run `stv:explore` (read-only investigation) scoped to the feature. If the harness also provides a quadrant-walk unknowns skill (e.g. an `explore-unknowns` skill), use it to structure the output; otherwise structure it yourself as the unknowns map below.
+3. **Produce an unknowns map** before Step 1-1:
    - **Known knowns** — what the territory already settles (cite files): existing patterns, conventions, prior art, half-built attempts.
    - **Known unknowns** — the questions that must be answered. Each becomes an interview candidate ONLY if the codebase cannot answer it (Decision Gate still applies).
    - **Unknown knowns** — tacit context to extract from the user via concrete artifacts (options to react to), not open questions.
    - **Unknown unknowns** — landmines in the code the feature will touch: silent traps, unwritten conventions, reverted prior attempts.
-3. **Interview from the map.** Every question asked in Step 1-1/1-2 must trace to a known-unknown (or an unknown-known probe) on the map. Never ask what the map already closed. The map's settled ground seeds spec.md's Current State / Auto-Decisions sections.
+4. **Interview from the map.** Every question asked in Step 1-1/1-2 must trace to a known-unknown (or an unknown-known probe) on the map. Never ask what the map already closed. The map's settled ground goes into spec.md: files, patterns and landmines into 5.5 Integration Points, choices into Auto-Decisions.
 
 **Sizing:** the map always carries all four quadrants. Trivial features (single file, clear pattern) may compress each quadrant to a line — including explicit `none` or `closed by {file}` entries — while anything larger gets the full walk. Depth shrinks; quadrants never disappear. Skipping the map entirely is not an option.
 
@@ -63,10 +60,9 @@ Before diving into the spec interview, establish the WHY in 60 seconds. This pre
    - Feature name/description → use as starting point
    - Existing spec found → **update mode** (see Update vs New below)
 
-2. **Explore codebase** (Agent:Explore) — extend the Step 0.5 unknowns map, don't restart it:
-   - Identify related existing code
-   - Understand existing patterns, conventions, architecture
-   - Map areas affected by this feature
+2. **Fill the gaps in the unknowns map** — look up (Agent:Explore) only what the argument raises and the Step 0.5 map does not cover yet:
+   - Related existing code, patterns and conventions the map does not name
+   - Areas affected by this feature that the map does not list
    - Fold new findings into the unknowns map (new landmines, newly settled ground)
 
 ### Update vs New Decision Tree
@@ -89,9 +85,9 @@ Is the intent the same problem/goal?
 
 ## Step 1-1: Business Interview — "What are we building?"
 
-**Interview via AskUserQuestion.** Apply Decision Gate:
-- **Can be decided autonomously** (clear pattern from existing code, tiny/small switching cost) → record in spec without asking
-- **Needs user confirmation** (medium+ switching cost) → ask
+**Interview via AskUserQuestion.** Apply the decision gate:
+- **Intent is open** (neither the request, the code nor the conversation says what the user wants), or the choice **cannot be undone cheaply** → ask
+- **Everything else** → decide and record in spec without asking
 
 Bundle 2-4 related questions into a single AskUserQuestion:
 
@@ -103,7 +99,7 @@ Bundle 2-4 related questions into a single AskUserQuestion:
 
 **Decision Gate applied:**
 - Clear patterns from existing code → autonomous decision + record in spec
-- Business rules, user experience → ask the user
+- Business rules and user experience that neither the request nor the code settles → ask the user: only they know what they want
 
 ## Step 1-2: Architecture Interview — "How are we building it?"
 
@@ -117,8 +113,9 @@ Bundle 2-4 related questions into a single AskUserQuestion:
 - Authentication/authorization model
 
 **Decision Gate applied:**
-- Following existing architecture patterns → autonomous decision
-- Introducing new patterns, schema changes → ask with [Tier N ~N lines] label
+- Following existing architecture patterns, including the existing auth pattern → decide
+- New patterns, libraries, internal interfaces, a schema nobody runs yet → decide and record the rationale
+- Changing stored data in use, how money moves, a published contract others already use, or who may access what → ask
 
 ### Interview Guidelines
 
@@ -190,7 +187,7 @@ Request/response schema per endpoint is REQUIRED here (or explicit `N/A` for end
 {table/column/FK/index level — the depth the Phase 1 checklist demands; write explicit `N/A (no persistence)` if the feature has none}
 
 ### 5.5 Integration Points
-{Connection points with existing systems}
+{Connection points with existing systems, plus what exploration found: file paths, patterns to follow, landmines. `stv:trace` starts from this list.}
 
 ## 6. Non-Functional Requirements
 - Performance: ...
@@ -198,12 +195,11 @@ Request/response schema per endpoint is REQUIRED here (or explicit `N/A` for end
 - Scalability: ...
 
 ## 7. Auto-Decisions
-{Content autonomously decided via Decision Gate. Includes tier and rationale}
+{Decisions made without asking, via the decision gate}
 
-| Decision | Tier | Rationale |
-|----------|------|-----------|
-| ... | tiny | ... |
-| ... | small | ... |
+| Decision | Rationale | How to undo |
+|----------|-----------|-------------|
+| ... | ... | ... |
 
 ## 8. Open Questions
 {Remaining unresolved items. "None" if empty}
@@ -222,7 +218,7 @@ Request/response schema per endpoint is REQUIRED here (or explicit `N/A` for end
 - [ ] DB schema defined at table/column/FK/index level
 - [ ] API endpoints defined with method, path, request/response schema
 - [ ] Client surface defined (screens/actions → endpoints → rendered response) or explicitly N/A
-- [ ] All decisions with switching cost >= medium (50+ lines) have human approval
+- [ ] Every decision that cannot be undone cheaply (stored data in use, money, permissions or security, what outsiders rely on) has the user's approval, or in an unattended run the answer the decision gate prescribes
 
 ## Actions, Not Phases
 

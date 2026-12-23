@@ -9,11 +9,7 @@ description: "Use when you do not know what to work on next, the user asks 'what
 
 Provide clear, user-confirmable next work options. Scan `docs/*/trace.md` for unfinished scenarios. If ANY unfinished scenario exists, route to `stv:what-we-have-to-work`. Only when the backlog is empty (or the user explicitly asks for new-feature planning) route to `stv:plan-new-task`.
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## Workflow
 

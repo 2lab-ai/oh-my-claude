@@ -9,7 +9,6 @@ description: "Use when the user gives a vague or high-level feature request that
 
 ## Overview
 
-
 **new-task transforms vague user requirements into structured STV artifacts (spec.md + trace.md) with traced scenarios as the task list.**
 
 Core principle: Understand intent deeply → Create spec via stv:spec → Create trace via stv:trace → trace.md scenarios = task list.
@@ -29,11 +28,7 @@ Do NOT use when:
 - Quick clarification or simple question
 - Spec and trace already exist (use `stv:do-work` directly)
 
-## Decision Gate (MANDATORY)
-
-**Read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and apply it to every decision in this workflow.**
-
-Sizing Rubric: read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` (single source — do not duplicate the table here). Sizes below (tiny/small/medium/large/xlarge) refer to expected code change (added + deleted).
+**Decision Gate:** read `${CLAUDE_PLUGIN_ROOT}/prompts/decision-gate.md` and follow it for every decision here — decide what can be undone and record it, ask about what cannot. Its sizing table defines the tiers (tiny to xlarge) used below.
 
 ## Workflow Phases
 
@@ -47,7 +42,7 @@ Phase 3: Trace Creation (→ stv:trace)
 Phase 4: Summary & Next Steps
 ```
 
-### Phase 1: Intent Understanding (~5min)
+### Phase 1: Intent Understanding
 
 **Goal**: Ground the vague request in actual project context.
 
@@ -61,11 +56,12 @@ Phase 4: Summary & Next Steps
    - Understand existing patterns, conventions, architecture
    - Check if similar features already exist
    - Map affected areas
+   - This is the one full exploration of the flow: `stv:spec` and `stv:trace` start from its result and look up only what it leaves open
 
 3. **Summarize context**
-   - Organize discovered code/patterns
+   - Organize discovered code/patterns, with file paths
    - Identify integration points with existing architecture
-   - Prepare information for spec interview in Phase 2
+   - List what is still open; this summary is what Phase 2 receives
 
 ### Phase 2: Spec Creation → Invoke stv:spec
 
@@ -75,8 +71,9 @@ Phase 4: Summary & Next Steps
 Skill(skill="stv:spec") invoked
 ```
 
-- Conduct spec interview based on context collected in Phase 1
-- Apply Decision Gate: switching cost < small → autonomous judgment, >= medium → ask user
+- Pass on the Phase 1 summary; the spec's unknowns map starts from it instead of exploring again
+- Conduct spec interview based on that context
+- Apply the decision gate: decide and record what can be undone; ask about what cannot, and about intent that nothing settles
 - **Output**: `docs/{feature}/spec.md`
 
 ### Phase 3: Trace Creation → Invoke stv:trace
@@ -87,11 +84,11 @@ Skill(skill="stv:spec") invoked
 Skill(skill="stv:trace") invoked
 ```
 
-- Trace per-scenario call stacks using spec.md as input
+- Trace per-scenario call stacks using spec.md and the exploration results as input
 - Derive contract tests for each scenario
 - **Output**: `docs/{feature}/trace.md` + RED tests
 
-### Phase 4: Summary & Next Steps (~2min)
+### Phase 4: Summary & Next Steps
 
 **Goal**: Present overall results to the user + execution guidance.
 
@@ -143,7 +140,7 @@ If the request is ambiguous rather than merely high-level (contradictory goals, 
 | Skipping Phase 1 | Always explore codebase first — plans grounded in reality |
 | Starting trace without spec | Must follow stv:spec → stv:trace order |
 | Not treating trace scenarios as tasks | trace.md Implementation Status = task list |
-| Asking user about trivial things | Apply Decision Gate: switching cost < small → autonomous judgment |
+| Asking the user about something that can be undone | Decide it and list it under Auto-Decisions |
 
 ## NEVER
 
